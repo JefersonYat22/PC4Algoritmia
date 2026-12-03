@@ -1,0 +1,3366 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulador Red Integrada de Transporte de Lima (ATU) · BFS &amp; DFS — UNI FIIS SW305</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <style>
+    /* =========================================================================
+       SISTEMA VISUAL — INGENIERÍA DE TRANSPORTE UNI · FIIS (TEMAS CLARO / OSCURO)
+       ========================================================================= */
+    :root {
+      --bg-app: #f1f5f9;
+      --bg-panel: #ffffff;
+      --bg-subtle: #f8fafc;
+      --bg-canvas: #f8fafc;
+      --grid-line: #e2e8f0;
+      --ink: #0f172a;
+      --ink-soft: #334155;
+      --ink-muted: #64748b;
+      --border: #cbd5e1;
+      --border-strong: #1e293b;
+
+      --crimson: #8b1e24;
+      --crimson-soft: #fef2f2;
+      --blue: #2563eb;
+      --blue-soft: #eff6ff;
+      --green: #059669;
+      --green-soft: #ecfdf5;
+      --amber: #d97706;
+      --amber-soft: #fffbeb;
+      --sky: #0284c7;
+      --sky-soft: #f0f9ff;
+      --red: #dc2626;
+      --red-soft: #fef2f2;
+      --purple: #7c3aed;
+      --purple-soft: #f5f3ff;
+
+      --sea-fill: #dbeafe;
+      --sea-stroke: #93c5fd;
+      --land-fill: #f8fafc;
+      --river-stroke: #7dd3fc;
+      --district-ink: #94a3b8;
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.08);
+      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.12);
+    }
+
+    body.theme-dark {
+      --bg-app: #090e1a;
+      --bg-panel: #111827;
+      --bg-subtle: #1e293b;
+      --bg-canvas: #0b1220;
+      --grid-line: #1e293b;
+      --ink: #f1f5f9;
+      --ink-soft: #cbd5e1;
+      --ink-muted: #94a3b8;
+      --border: #334155;
+      --border-strong: #64748b;
+
+      --crimson: #f87171;
+      --crimson-soft: rgba(239, 68, 68, 0.14);
+      --blue: #60a5fa;
+      --blue-soft: rgba(59, 130, 246, 0.14);
+      --green: #34d399;
+      --green-soft: rgba(16, 185, 129, 0.14);
+      --amber: #fbbf24;
+      --amber-soft: rgba(245, 158, 11, 0.14);
+      --sky: #38bdf8;
+      --sky-soft: rgba(14, 165, 233, 0.14);
+      --red: #f87171;
+      --red-soft: rgba(239, 68, 68, 0.14);
+      --purple: #a78bfa;
+      --purple-soft: rgba(139, 92, 246, 0.15);
+
+      --sea-fill: #081a30;
+      --sea-stroke: #1e3a5f;
+      --land-fill: #0f172a;
+      --river-stroke: #0369a1;
+      --district-ink: #475569;
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+      --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.55);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--bg-app);
+      color: var(--ink);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, system-ui, sans-serif;
+      font-size: 13px;
+      line-height: 1.4;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    code, .mono {
+      font-family: 'JetBrains Mono', 'Fira Code', Consolas, monospace;
+    }
+
+    /* Layout principal */
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Barra superior */
+    .topbar {
+      background: var(--bg-panel);
+      border-bottom: 1.5px solid var(--border);
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+      z-index: 30;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-badge {
+      background: #8b1e24;
+      color: #ffffff;
+      font-family: 'JetBrains Mono', Consolas, monospace;
+      font-weight: 800;
+      font-size: 0.72rem;
+      padding: 5px 8px;
+      border-radius: 5px;
+      letter-spacing: 0.06em;
+      white-space: nowrap;
+    }
+
+    .brand-title {
+      font-size: 0.96rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      line-height: 1.15;
+    }
+
+    .brand-sub {
+      font-size: 0.7rem;
+      color: var(--ink-muted);
+      font-weight: 500;
+    }
+
+    .toolbar-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .seg-group {
+      display: inline-flex;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--ink-soft);
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 5px 9px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      white-space: nowrap;
+    }
+
+    .seg-btn:hover { color: var(--ink); background: rgba(148, 163, 184, 0.14); }
+    .seg-btn.active {
+      background: var(--ink);
+      color: var(--bg-panel);
+      box-shadow: var(--shadow-sm);
+    }
+    .seg-btn.active-bfs { background: #059669; color: #ffffff; }
+    .seg-btn.active-dfs { background: #7c3aed; color: #ffffff; }
+    .seg-btn.active-cmp { background: #8b1e24; color: #ffffff; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 6px 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-panel);
+      color: var(--ink);
+      font-size: 0.73rem;
+      font-weight: 700;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      white-space: nowrap;
+    }
+    .btn:hover:not(:disabled) { border-color: var(--ink-soft); background: var(--bg-subtle); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-primary { background: #8b1e24; border-color: #8b1e24; color: #ffffff; }
+    .btn-primary:hover:not(:disabled) { background: #74161b; border-color: #74161b; }
+    .btn-accent { background: var(--blue); border-color: var(--blue); color: #ffffff; }
+    .btn-accent:hover:not(:disabled) { filter: brightness(1.08); }
+    .btn-sm { padding: 4px 8px; font-size: 0.69rem; }
+    .btn-xs { padding: 2px 6px; font-size: 0.65rem; border-radius: 4px; }
+
+    /* Cuerpo principal en 3 columnas */
+    .workspace {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 315px 1fr 355px;
+      overflow: hidden;
+    }
+
+    .sidebar {
+      background: var(--bg-panel);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 10px 12px;
+      gap: 11px;
+    }
+
+    .sidebar-right {
+      border-right: none;
+      border-left: 1px solid var(--border);
+    }
+
+    .sec-card {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .sec-title {
+      font-family: 'JetBrains Mono', Consolas, monospace;
+      font-size: 0.66rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--ink-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    label.field-lbl {
+      display: block;
+      font-size: 0.69rem;
+      font-weight: 700;
+      color: var(--ink-soft);
+      margin-bottom: 3px;
+    }
+
+    .input, .select {
+      width: 100%;
+      background: var(--bg-panel);
+      color: var(--ink);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 5px 8px;
+      font-size: 0.75rem;
+      font-family: inherit;
+    }
+    .input:focus, .select:focus {
+      outline: 2px solid rgba(37, 99, 235, 0.35);
+      border-color: var(--blue);
+    }
+
+    /* Chips de sistemas y modos de clic */
+    .chip-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+    }
+
+    .sys-chip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 5px;
+      padding: 5px 7px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: var(--bg-panel);
+      color: var(--ink);
+      font-size: 0.69rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .sys-chip.off {
+      opacity: 0.48;
+      text-decoration: line-through;
+      background: var(--crimson-soft);
+      border-color: var(--crimson);
+    }
+    .sys-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .click-mode-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+    }
+    .mode-pill {
+      padding: 5px 6px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: var(--bg-panel);
+      color: var(--ink-soft);
+      font-size: 0.68rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+    }
+    .mode-pill.active {
+      background: var(--blue-soft);
+      border-color: var(--blue);
+      color: var(--blue);
+    }
+
+    .scenario-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .scen-btn {
+      text-align: left;
+      padding: 6px 8px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: var(--bg-panel);
+      color: var(--ink);
+      font-size: 0.71rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .scen-btn:hover { border-color: var(--blue); background: var(--blue-soft); }
+    .scen-tag {
+      font-family: 'JetBrains Mono', Consolas, monospace;
+      font-size: 0.6rem;
+      padding: 1px 5px;
+      border-radius: 3px;
+      background: var(--bg-subtle);
+      color: var(--ink-muted);
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .closed-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      max-height: 110px;
+      overflow-y: auto;
+    }
+    .closed-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: var(--crimson-soft);
+      border: 1px solid var(--crimson);
+      color: var(--crimson);
+      font-size: 0.67rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Centro: Mapa + Reproductor */
+    .center-stage {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      background: var(--bg-canvas);
+      position: relative;
+    }
+
+    .map-viewport {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      overflow: hidden;
+      background-color: var(--bg-canvas);
+      background-image:
+        linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+      background-size: 32px 32px;
+    }
+
+    #mapSvg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+      user-select: none;
+    }
+    #mapSvg.panning { cursor: grabbing; }
+
+    #leafletMap {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: none;
+      z-index: 5;
+    }
+
+    /* Controles flotantes sobre el mapa */
+    .map-overlay-tl {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      z-index: 12;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+    }
+    .map-overlay-tl > * { pointer-events: auto; }
+
+    .map-pill-bar {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 4px 7px;
+      box-shadow: var(--shadow-md);
+    }
+
+    .map-overlay-tr {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      z-index: 12;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .map-legend {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      z-index: 12;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 5px 9px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 0.67rem;
+      font-weight: 600;
+      box-shadow: var(--shadow-md);
+      max-width: calc(100% - 220px);
+    }
+    .leg-item { display: inline-flex; align-items: center; gap: 4px; }
+    .leg-line { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+
+    .gps-readout {
+      position: absolute;
+      bottom: 10px;
+      right: 10px;
+      z-index: 12;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-family: 'JetBrains Mono', Consolas, monospace;
+      font-size: 0.65rem;
+      color: var(--ink-muted);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .map-banner-warn {
+      background: var(--amber-soft);
+      border: 1px solid var(--amber);
+      color: var(--ink);
+      padding: 5px 9px;
+      border-radius: 6px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      box-shadow: var(--shadow-md);
+      display: none;
+    }
+
+    /* Tooltip flotante de estación */
+    .station-tooltip {
+      position: fixed;
+      z-index: 80;
+      pointer-events: none;
+      background: var(--bg-panel);
+      border: 1.5px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 8px 10px;
+      width: 265px;
+      box-shadow: var(--shadow-md);
+      display: none;
+      font-size: 0.72rem;
+    }
+
+    /* Barra inferior del reproductor paso a paso */
+    .sim-bar {
+      background: var(--bg-panel);
+      border-top: 1.5px solid var(--border);
+      padding: 7px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex-shrink: 0;
+      z-index: 20;
+    }
+
+    .sim-controls-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .sim-slider {
+      flex: 1;
+      min-width: 110px;
+      accent-color: #8b1e24;
+      cursor: pointer;
+    }
+
+    .sim-ds-row {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .ds-box {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      white-space: nowrap;
+      min-height: 30px;
+    }
+    .ds-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-family: 'JetBrains Mono', Consolas, monospace;
+      font-size: 0.65rem;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: var(--bg-panel);
+      color: var(--ink);
+    }
+    .ds-pill.head {
+      background: var(--amber-soft);
+      border-color: var(--amber);
+      color: var(--ink);
+    }
+
+    .step-narr {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-left: 3.5px solid var(--blue);
+      border-radius: 5px;
+      padding: 4px 8px;
+      font-size: 0.71rem;
+      color: var(--ink-soft);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Panel derecho: KPIs y resultados */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+    .kpi-card {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-left: 3.5px solid var(--blue);
+      border-radius: 6px;
+      padding: 6px 8px;
+    }
+    .kpi-card.green { border-left-color: var(--green); }
+    .kpi-card.purple { border-left-color: var(--purple); }
+    .kpi-card.amber { border-left-color: var(--amber); }
+    .kpi-card.crimson { border-left-color: var(--crimson); }
+    .kpi-val {
+      font-family: 'JetBrains Mono', Consolas, monospace;
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: var(--ink);
+      line-height: 1.1;
+    }
+    .kpi-lbl {
+      font-size: 0.64rem;
+      color: var(--ink-muted);
+      font-weight: 600;
+      margin-top: 2px;
+    }
+
+    .itinerary-leg {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-left-width: 4px;
+      border-radius: 6px;
+      padding: 7px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .list-item-btn {
+      width: 100%;
+      text-align: left;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+      color: var(--ink);
+      font-size: 0.71rem;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      transition: all 0.14s ease;
+    }
+    .list-item-btn:hover { border-color: var(--blue); background: var(--blue-soft); }
+    .list-item-btn.selected { border-color: var(--crimson); background: var(--crimson-soft); }
+
+    .cmp-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.71rem;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+    }
+    .cmp-table th, .cmp-table td {
+      padding: 5px 7px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+    .cmp-table th {
+      background: var(--bg-subtle);
+      font-family: 'JetBrains Mono', Consolas, monospace;
+      font-size: 0.63rem;
+      color: var(--ink-muted);
+      text-transform: uppercase;
+    }
+
+    /* Modal Técnico */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.65);
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      background: var(--bg-panel);
+      border: 1.5px solid var(--border-strong);
+      border-radius: 10px;
+      width: min(1050px, 96vw);
+      height: min(760px, 90vh);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: var(--shadow-md);
+    }
+    .modal-header {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--bg-subtle);
+    }
+    .modal-body {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      padding: 12px 14px;
+    }
+    .cpp-pre {
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-family: 'JetBrains Mono', Consolas, monospace;
+      font-size: 0.72rem;
+      line-height: 1.45;
+      overflow: auto;
+      max-height: 100%;
+      white-space: pre;
+    }
+
+    .mem-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: 'JetBrains Mono', Consolas, monospace;
+      font-size: 0.7rem;
+    }
+    .mem-table th, .mem-table td {
+      padding: 5px 7px;
+      border: 1px solid var(--border);
+      text-align: left;
+    }
+    .mem-table th {
+      background: var(--bg-subtle);
+      position: sticky;
+      top: 0;
+      z-index: 2;
+    }
+
+    @media (max-width: 1180px) {
+      .workspace { grid-template-columns: 270px 1fr 310px; }
+    }
+    @media (max-width: 920px) {
+      body { overflow: auto; }
+      .app-shell { height: auto; min-height: 100vh; overflow: visible; }
+      .workspace { grid-template-columns: 1fr; overflow: visible; }
+      .map-viewport { height: 480px; }
+      .sidebar { border-right: none; border-bottom: 1px solid var(--border); max-height: none; }
+      .sidebar-right { border-left: none; border-top: 1px solid var(--border); }
+      .sim-ds-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- =======================================================================
+         BARRA SUPERIOR DE COMANDO
+         ======================================================================= -->
+    <header class="topbar">
+      <div class="brand-group">
+        <div class="brand-badge">UNI · FIIS · SW305</div>
+        <div>
+          <div class="brand-title">Simulador Red Integrada de Transporte de Lima (ATU) — BFS &amp; DFS</div>
+          <div class="brand-sub" id="topStatsLabel">Red Operativa 2026 · Metropolitano + Metro L1/L2 + Corredores Azul, Rojo y Morado</div>
+        </div>
+      </div>
+
+      <div class="toolbar-controls">
+        <select class="select" id="scopeSelect" style="width:auto;font-weight:700;" title="Alcance de la red">
+          <option value="2026">Red Operativa 2026 (116 est.)</option>
+          <option value="full">+ Línea 2 Completa (138 est.)</option>
+          <option value="expo">Subgrafo Expo Clásico (12 est.)</option>
+        </select>
+
+        <div class="seg-group" role="group" aria-label="Modo algorítmico">
+          <button class="seg-btn active-bfs" id="modeBtnBfs" type="button">BFS · Ruta Mínima</button>
+          <button class="seg-btn" id="modeBtnDfs" type="button">DFS · Islas y Anillos</button>
+          <button class="seg-btn" id="modeBtnCmp" type="button">Comparar BFS vs DFS</button>
+        </div>
+
+        <div class="seg-group" role="group" aria-label="Vista del mapa">
+          <button class="seg-btn active" id="viewBtnGeo" type="button">Geográfico GPS</button>
+          <button class="seg-btn" id="viewBtnSch" type="button">Esquemático ATU</button>
+          <button class="seg-btn" id="viewBtnOsm" type="button">Mapa Real (OSM)</button>
+        </div>
+
+        <button class="btn btn-sm" id="btnTheme" type="button" title="Cambiar tema claro/oscuro">Tema Oscuro</button>
+        <button class="btn btn-primary btn-sm" id="btnInspector" type="button">Arreglos &amp; C++</button>
+      </div>
+    </header>
+
+    <!-- =======================================================================
+         ESPACIO DE TRABAJO PRINCIPAL (3 COLUMNAS)
+         ======================================================================= -->
+    <main class="workspace">
+      <!-- PANEL IZQUIERDO: PLANIFICADOR Y CONTINGENCIAS -->
+      <aside class="sidebar">
+        <div class="sec-card">
+          <div class="sec-title">
+            <span>1 · Planificador de Ruta</span>
+            <button class="btn btn-xs" id="btnSwap" type="button" title="Invertir origen y destino">⇄ Invertir</button>
+          </div>
+          <div>
+            <label class="field-lbl" for="stationFilter">Buscar estación o distrito</label>
+            <input class="input" id="stationFilter" type="text" placeholder="Ej. UNI, Miraflores, Callao, SJL..." />
+          </div>
+          <div>
+            <label class="field-lbl" for="originSel">Estación Origen (<code>start</code>)</label>
+            <select class="select" id="originSel"></select>
+          </div>
+          <div>
+            <label class="field-lbl" for="destSel">Estación Destino (<code>end</code>)</label>
+            <select class="select" id="destSel"></select>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+            <span style="font-size:0.7rem;font-weight:700;color:var(--ink-soft);">Tarifa ATU:</span>
+            <div class="seg-group" style="flex:1;justify-content:center;">
+              <button class="seg-btn active" id="fareBtnGen" type="button" style="flex:1;">General</button>
+              <button class="seg-btn" id="fareBtnUniv" type="button" style="flex:1;">Univ. (Medio)</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="sec-card">
+          <div class="sec-title"><span>2 · Acción al Clic en el Mapa</span></div>
+          <div class="click-mode-grid">
+            <button class="mode-pill active" id="clickModeToggle" type="button">✕ Cerrar / Abrir Est.</button>
+            <button class="mode-pill" id="clickModeEdge" type="button">✂ Cortar Tramo</button>
+            <button class="mode-pill" id="clickModeOrigin" type="button">▶ Fijar Origen</button>
+            <button class="mode-pill" id="clickModeDest" type="button">⚑ Fijar Destino</button>
+          </div>
+          <div id="edgeCutHint" style="font-size:0.68rem;color:var(--ink-muted);display:none;">
+            Haz clic en cualquier línea de enlace del mapa para cortar o reabrir ese tramo puntual.
+          </div>
+        </div>
+
+        <div class="sec-card">
+          <div class="sec-title">
+            <span>3 · Sistemas Activos</span>
+            <span class="mono" style="font-size:0.62rem;">valid_edge()</span>
+          </div>
+          <div class="chip-grid" id="systemChips"></div>
+        </div>
+
+        <div class="sec-card">
+          <div class="sec-title"><span>4 · Escenarios Reales ATU</span></div>
+          <div class="scenario-list" id="scenarioList"></div>
+        </div>
+
+        <div class="sec-card">
+          <div class="sec-title">
+            <span>5 · Cierres Activos (<span id="closedCountLbl">0</span>)</span>
+            <button class="btn btn-xs" id="btnRestoreAll" type="button">Restaurar Red</button>
+          </div>
+          <div class="closed-list" id="closedList">
+            <span style="font-size:0.7rem;color:var(--ink-muted);">Sin cierres activos. Red al 100%.</span>
+          </div>
+        </div>
+      </aside>
+
+      <!-- LIENZO CENTRAL: MAPA INTERACTIVO + SIMULADOR PASO A PASO -->
+      <section class="center-stage">
+        <div class="map-viewport" id="mapViewport">
+          <svg id="mapSvg" viewBox="0 0 1200 840" preserveAspectRatio="xMidYMid meet"></svg>
+          <div id="leafletMap"></div>
+
+          <div class="map-overlay-tl">
+            <div class="map-pill-bar">
+              <button class="btn btn-xs" id="btnCenterMap" type="button">Centrar Red</button>
+              <button class="btn btn-xs" id="btnZoomRoute" type="button">Enfocar Ruta</button>
+              <button class="btn btn-xs" id="btnToggleLabels" type="button">Etiquetas: Auto</button>
+              <button class="btn btn-xs" id="btnToggleArtic" type="button">Estaciones Críticas: OFF</button>
+            </div>
+            <div class="map-banner-warn" id="mapOfflineBanner"></div>
+          </div>
+
+          <div class="map-overlay-tr" id="zoomBtnCol">
+            <button class="btn btn-sm" id="btnZoomIn" type="button" title="Acercar">+</button>
+            <button class="btn btn-sm" id="btnZoomOut" type="button" title="Alejar">−</button>
+          </div>
+
+          <div class="map-legend">
+            <span class="leg-item"><span class="leg-line" style="background:#2563eb;"></span>Metropolitano</span>
+            <span class="leg-item"><span class="leg-line" style="background:#059669;"></span>Línea 1</span>
+            <span class="leg-item"><span class="leg-line" style="background:#d97706;"></span>Línea 2</span>
+            <span class="leg-item"><span class="leg-line" style="background:#0284c7;"></span>C. Azul</span>
+            <span class="leg-item"><span class="leg-line" style="background:#dc2626;"></span>C. Rojo</span>
+            <span class="leg-item"><span class="leg-line" style="background:#7c3aed;"></span>C. Morado</span>
+            <span class="leg-item"><span class="leg-line" style="border-top:2px dashed #64748b;height:0;"></span>Transbordo</span>
+          </div>
+
+          <div class="gps-readout" id="gpsReadout">Lima · -12.0577°, -77.0360°</div>
+        </div>
+
+        <!-- REPRODUCTOR PASO A PASO -->
+        <div class="sim-bar">
+          <div class="sim-controls-row">
+            <button class="btn btn-xs" id="simFirst" type="button" title="Inicio">⏮</button>
+            <button class="btn btn-xs" id="simPrev" type="button" title="Paso anterior">◀ Paso</button>
+            <button class="btn btn-xs btn-accent" id="simAuto" type="button">Auto ▶▶</button>
+            <button class="btn btn-xs" id="simNext" type="button" title="Paso siguiente">Paso ▶</button>
+            <button class="btn btn-xs" id="simEnd" type="button" title="Ir al resultado final">⏭ Final</button>
+            <select class="select" id="simSpeed" style="width:auto;padding:2px 6px;font-size:0.68rem;">
+              <option value="520">1×</option>
+              <option value="240" selected>2×</option>
+              <option value="80">5×</option>
+            </select>
+            <input class="sim-slider" id="simSlider" type="range" min="0" max="0" value="0" />
+            <span class="mono" id="simCounter" style="font-size:0.7rem;font-weight:700;min-width:86px;text-align:right;">0 / 0</span>
+          </div>
+
+          <div class="sim-ds-row">
+            <div class="ds-box" id="simStructureBox">
+              <span class="mono" style="font-size:0.64rem;font-weight:800;color:var(--ink-muted);">COLA FIFO:</span>
+            </div>
+            <div class="step-narr" id="simNarrative">Listo para ejecutar recorrido.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANEL DERECHO: KPIs, ITINERARIO Y DIAGNÓSTICO DE RESILIENCIA -->
+      <aside class="sidebar sidebar-right">
+        <div class="kpi-grid">
+          <div class="kpi-card green">
+            <div class="kpi-val" id="kpiPrimaryVal">—</div>
+            <div class="kpi-lbl" id="kpiPrimaryLbl">Tramos BFS</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-val" id="kpiTimeDistVal">—</div>
+            <div class="kpi-lbl" id="kpiTimeDistLbl">Tiempo · Distancia</div>
+          </div>
+          <div class="kpi-card purple">
+            <div class="kpi-val" id="kpiIslandsVal">1</div>
+            <div class="kpi-lbl">Islas Conexas (DFS)</div>
+          </div>
+          <div class="kpi-card amber">
+            <div class="kpi-val" id="kpiRingsArticVal">—</div>
+            <div class="kpi-lbl">Anillos · Críticas</div>
+          </div>
+        </div>
+
+        <div id="rightPanelBody" style="display:flex;flex-direction:column;gap:9px;"></div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- TOOLTIP FLOTANTE DE ESTACIÓN -->
+  <div class="station-tooltip" id="stationTooltip"></div>
+
+  <!-- MODAL TÉCNICO: ARREGLOS 1..V Y EXPORTADOR C++ -->
+  <div class="modal-backdrop" id="techModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <strong style="font-size:0.92rem;">Inspector Técnico de Skiena &amp; Revilla (Cap. 9)</strong>
+          <div class="seg-group">
+            <button class="seg-btn active" id="tabBtnMem" type="button">Arreglos en Memoria (1..V)</button>
+            <button class="seg-btn" id="tabBtnCpp" type="button">Código C++ Dinámico (.cpp)</button>
+          </div>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button class="btn btn-sm" id="btnCopyCpp" type="button" style="display:none;">Copiar C++</button>
+          <button class="btn btn-sm btn-accent" id="btnDownloadCpp" type="button" style="display:none;">Descargar .cpp</button>
+          <button class="btn btn-sm" id="btnCloseModal" type="button">Cerrar ✕</button>
+        </div>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script>
+    (() => {
+      'use strict';
+
+      // =========================================================================
+      // 1. CATÁLOGO DE SISTEMAS ATU (TARIFAS Y VELOCIDADES COMERCIALES REALES)
+      // =========================================================================
+      const SYSTEMS = {
+        metro: {
+          id: 'metro',
+          name: 'Metropolitano',
+          short: 'Metrop.',
+          color: '#2563eb',
+          fareGen: 3.20,
+          fareUniv: 1.60,
+          hours: '05:00 – 23:00',
+          speedKmh: 28,
+          dwellMin: 0.7
+        },
+        l1: {
+          id: 'l1',
+          name: 'Línea 1 Metro',
+          short: 'Línea 1',
+          color: '#059669',
+          fareGen: 1.50,
+          fareUniv: 0.75,
+          hours: '05:00 – 22:00',
+          speedKmh: 35,
+          dwellMin: 0.6
+        },
+        l2: {
+          id: 'l2',
+          name: 'Línea 2 Metro',
+          short: 'Línea 2',
+          color: '#d97706',
+          fareGen: 1.40,
+          fareUniv: 0.70,
+          hours: '06:00 – 23:00',
+          speedKmh: 38,
+          dwellMin: 0.6
+        },
+        azul: {
+          id: 'azul',
+          name: 'Corredor Azul',
+          short: 'C. Azul',
+          color: '#0284c7',
+          fareGen: 1.50,
+          fareUniv: 0.75,
+          hours: '05:00 – 23:00',
+          speedKmh: 19,
+          dwellMin: 0.8
+        },
+        rojo: {
+          id: 'rojo',
+          name: 'Corredor Rojo',
+          short: 'C. Rojo',
+          color: '#dc2626',
+          fareGen: 2.43,
+          fareUniv: 1.21,
+          hours: '05:00 – 23:00',
+          speedKmh: 20,
+          dwellMin: 0.8
+        },
+        morado: {
+          id: 'morado',
+          name: 'Corredor Morado',
+          short: 'C. Morado',
+          color: '#7c3aed',
+          fareGen: 2.20,
+          fareUniv: 1.10,
+          hours: '05:00 – 23:00',
+          speedKmh: 19,
+          dwellMin: 0.8
+        }
+      };
+
+      const ISLAND_COLORS = [
+        '#2563eb', '#059669', '#d97706', '#7c3aed', '#db2777', '#0891b2', '#65a30d', '#ea580c'
+      ];
+
+      // =========================================================================
+      // 2. BASE DE DATOS REAL DE ESTACIONES DE LIMA Y CALLAO (138 ESTACIONES)
+      //    IDs 1..116: Red Operativa 2026 | IDs 117..138: Línea 2 Completa
+      // =========================================================================
+      // Formato compacto: [id, name, short, sys, district, ref, lat, lng, sx, sy, op2026, major]
+      const RAW_STATIONS = [
+        // --- METROPOLITANO: AMPLIACIÓN NORTE (1..17) ---
+        [1,  'Terminal Chimpu Ocllo',       'Chimpu Ocllo',    'metro', 'Carabayllo',        'Av. Universitaria / Av. Chimpu Ocllo', -11.8970, -77.0420, 270, 50,  1, 1],
+        [2,  'San Felipe',                  'San Felipe',      'metro', 'Comas',             'Av. Universitaria / Av. San Felipe',   -11.9068, -77.0442, 270, 72,  1, 0],
+        [3,  'San Carlos (Comas)',          'San Carlos (M)',  'metro', 'Comas',             'Av. Universitaria / Av. San Carlos',   -11.9125, -77.0454, 270, 94,  1, 0],
+        [4,  'La Alborada (Comas)',         'La Alborada (M)', 'metro', 'Comas',             'Av. Universitaria / Jr. Los Nísperos', -11.9182, -77.0466, 270, 116, 1, 0],
+        [5,  'Los Incas',                   'Los Incas',       'metro', 'Comas',             'Av. Universitaria / Av. Los Incas',    -11.9239, -77.0478, 270, 138, 1, 0],
+        [6,  'Sangarará',                   'Sangarará',       'metro', 'Comas',             'Av. Universitaria / Av. Sangarará',    -11.9296, -77.0490, 270, 160, 1, 0],
+        [7,  'Jamaica',                     'Jamaica',         'metro', 'Comas',             'Av. Universitaria / Av. Jamaica',      -11.9353, -77.0502, 270, 182, 1, 0],
+        [8,  'Micaela Bastidas',            'Micaela Bast.',   'metro', 'Comas',             'Av. Universitaria / M. Bastidas',      -11.9410, -77.0514, 270, 204, 1, 0],
+        [9,  'Andrés Belaúnde',             'A. Belaúnde',     'metro', 'Comas',             'Av. Universitaria / V. A. Belaúnde',   -11.9467, -77.0526, 270, 226, 1, 0],
+        [10, 'Los Ángeles',                 'Los Ángeles',     'metro', 'Comas',             'Av. Universitaria / Av. Los Ángeles',  -11.9518, -77.0537, 270, 248, 1, 0],
+        [11, '22 de Agosto',                '22 de Agosto',    'metro', 'Comas',             'Av. Universitaria / Av. 22 de Agosto', -11.9569, -77.0548, 270, 270, 1, 0],
+        [12, 'José Pagador',                'José Pagador',    'metro', 'Comas',             'Av. Universitaria / Jr. José Pagador', -11.9614, -77.0558, 270, 292, 1, 0],
+        [13, 'Las Vegas',                   'Las Vegas',       'metro', 'Comas',             'Av. Universitaria / Jr. Las Vegas',    -11.9658, -77.0566, 270, 314, 1, 0],
+        [14, 'Universitaria (Comas)',       'Universidad',     'metro', 'Comas',             'Av. Universitaria / Av. Metropolitana',-11.9698, -77.0574, 294, 332, 1, 0],
+        [15, 'Maestro Peruano',             'Maestro Peruano', 'metro', 'Comas',             'Av. Metropolitana / Maestro Peruano',  -11.9735, -77.0579, 322, 344, 1, 0],
+        [16, 'Los Platinos',                'Los Platinos',    'metro', 'Comas',             'Av. Metropolitana / Jr. Platino',      -11.9768, -77.0582, 350, 354, 1, 0],
+        [17, 'Santa Ligia',                 'Santa Ligia',     'metro', 'Comas',             'Av. Metropolitana / Jr. Santa Ligia',  -11.9798, -77.0584, 378, 362, 1, 0],
+
+        // --- METROPOLITANO: NORTE TRADICIONAL (18..28) ---
+        [18, 'Terminal Naranjal',           'Naranjal',        'metro', 'Independencia',     'Av. Túpac Amaru / Av. Chinchaysuyo',   -11.9827, -77.0586, 410, 368, 1, 1],
+        [19, 'Izaguirre',                   'Izaguirre',       'metro', 'Independencia',     'Av. Túpac Amaru / Av. Izaguirre',      -11.9896, -77.0570, 410, 390, 1, 0],
+        [20, 'Pacífico',                    'Pacífico',        'metro', 'Independencia',     'Av. Túpac Amaru / Av. El Pacífico',    -11.9950, -77.0558, 410, 412, 1, 0],
+        [21, 'Independencia',               'Independencia',   'metro', 'Independencia',     'Av. Túpac Amaru / Av. Los Pinos',      -12.0002, -77.0547, 410, 434, 1, 0],
+        [22, 'Los Jazmines',                'Los Jazmines',    'metro', 'Independencia',     'Av. Túpac Amaru / Los Jazmines',       -12.0046, -77.0536, 410, 456, 1, 0],
+        [23, 'Tomás Valle',                 'Tomás Valle',     'metro', 'Independencia',     'Av. Túpac Amaru / Av. Tomás Valle',    -12.0089, -77.0525, 410, 478, 1, 0],
+        [24, 'El Milagro',                  'El Milagro',      'metro', 'S.M.P.',            'Av. Túpac Amaru / Av. El Milagro',     -12.0138, -77.0514, 410, 500, 1, 0],
+        [25, 'Honorio Delgado',             'Honorio Delgado', 'metro', 'S.M.P.',            'Av. Túpac Amaru / H. Delgado',         -12.0189, -77.0502, 410, 522, 1, 0],
+        [26, 'Estación UNI',                'UNI',             'metro', 'Rímac / S.M.P.',    'Av. Túpac Amaru / Puerta 3 UNI',       -12.0242, -77.0489, 410, 544, 1, 1],
+        [27, 'Parque del Trabajo',          'P. del Trabajo',  'metro', 'Rímac / S.M.P.',    'Av. Caquetá / Parque del Trabajo',     -12.0286, -77.0464, 424, 566, 1, 0],
+        [28, 'Caquetá',                     'Caquetá',         'metro', 'Rímac',             'Av. Caquetá / Panamericana Norte',     -12.0331, -77.0436, 444, 586, 1, 1],
+
+        // --- METROPOLITANO: RAMAL A/C CENTRO HISTÓRICO (29..32) ---
+        [29, 'Ramón Castilla',              'R. Castilla',     'metro', 'Cercado de Lima',   'Plaza Ramón Castilla',                 -12.0414, -77.0415, 488, 566, 1, 0],
+        [30, 'Tacna (Metropolitano)',       'Tacna (M)',       'metro', 'Cercado de Lima',   'Av. Emancipación / Av. Tacna',         -12.0454, -77.0375, 514, 580, 1, 1],
+        [31, 'Jirón de la Unión',           'Jr. Unión',       'metro', 'Cercado de Lima',   'Av. Emancipación / Jr. de la Unión',   -12.0496, -77.0341, 530, 602, 1, 0],
+        [32, 'Colmena',                     'Colmena',         'metro', 'Cercado de Lima',   'Jr. Lampa / Av. Nicolás de Piérola',   -12.0536, -77.0345, 530, 626, 1, 0],
+
+        // --- METROPOLITANO: RAMAL B ALFONSO UGARTE (33..35) ---
+        [33, 'Dos de Mayo',                 'Dos de Mayo',     'metro', 'Cercado de Lima',   'Plaza Dos de Mayo / A. Ugarte',        -12.0462, -77.0428, 434, 610, 1, 0],
+        [34, 'Quilca',                      'Quilca',          'metro', 'Cercado de Lima',   'Av. Alfonso Ugarte / Jr. Quilca',      -12.0506, -77.0421, 434, 634, 1, 0],
+        [35, 'España',                      'España',          'metro', 'Breña / Lima',      'Av. Alfonso Ugarte / Av. España',      -12.0556, -77.0413, 456, 650, 1, 0],
+
+        // --- METROPOLITANO: CENTRO Y SUR VÍA EXPRESA (36..55) ---
+        [36, 'Estación Central',            'Est. Central',    'metro', 'Cercado de Lima',   'Paseo de los Héroes Navales / Grau',   -12.0577, -77.0360, 506, 652, 1, 1],
+        [37, 'Estadio Nacional',            'Est. Nacional',   'metro', 'Cercado de Lima',   'Vía Expresa / Av. 28 de Julio',        -12.0672, -77.0327, 540, 672, 1, 0],
+        [38, 'México',                      'México',          'metro', 'La Victoria',       'Vía Expresa / Av. México',             -12.0752, -77.0298, 560, 690, 1, 1],
+        [39, 'Canadá',                      'Canadá',          'metro', 'La Victoria',       'Vía Expresa / Av. Canadá',             -12.0823, -77.0268, 560, 712, 1, 0],
+        [40, 'Javier Prado (Metrop.)',     'Javier Prado',    'metro', 'San Isidro / Lince','Vía Expresa / Av. Javier Prado',       -12.0894, -77.0235, 560, 734, 1, 1],
+        [41, 'Canaval y Moreyra',           'Canaval y M.',    'metro', 'San Isidro',        'Vía Expresa / Av. Canaval y Moreyra',  -12.0967, -77.0226, 560, 756, 1, 1],
+        [42, 'Aramburú',                    'Aramburú',        'metro', 'San Isidro / Surq.','Vía Expresa / Av. Aramburú',           -12.1030, -77.0218, 560, 778, 1, 0],
+        [43, 'Domingo Orué',                'Domingo Orué',    'metro', 'Surquillo / Mirafl.','Vía Expresa / Av. Domingo Orué',      -12.1082, -77.0211, 560, 800, 1, 0],
+        [44, 'Angamos (Metropolitano)',     'Angamos (M)',     'metro', 'Miraflores / Surq.','Vía Expresa / Av. Angamos',            -12.1132, -77.0205, 560, 822, 1, 1],
+        [45, 'Ricardo Palma',               'Ricardo Palma',   'metro', 'Miraflores',        'Vía Expresa / Av. Ricardo Palma',      -12.1188, -77.0218, 560, 844, 1, 1],
+        [46, 'Benavides (Metropolitano)',   'Benavides',       'metro', 'Miraflores',        'Vía Expresa / Av. Benavides',          -12.1255, -77.0216, 560, 866, 1, 0],
+        [47, '28 de Julio (Miraflores)',    '28 de Julio (M)', 'metro', 'Miraflores',        'Vía Expresa / Av. 28 de Julio',        -12.1310, -77.0212, 560, 888, 1, 0],
+        [48, 'Plaza de Flores',             'Plaza Flores',    'metro', 'Barranco',          'Av. República de Panamá / P. Flores',  -12.1388, -77.0203, 560, 910, 1, 0],
+        [49, 'Balta',                       'Balta',           'metro', 'Barranco',          'Av. Nicolás de Piérola / Balta',       -12.1445, -77.0195, 560, 932, 1, 0],
+        [50, 'Bulevar',                     'Bulevar',         'metro', 'Barranco',          'Av. Bolognesi / Bulevar',              -12.1498, -77.0188, 560, 954, 1, 1],
+        [51, 'Estadio Unión',               'Estadio Unión',   'metro', 'Barranco',          'Av. Escuela Militar / Estadio Unión',  -12.1558, -77.0176, 560, 976, 1, 0],
+        [52, 'Escuela Militar',             'Escuela Militar', 'metro', 'Chorrillos',        'Av. Escuela Militar / Chorrillos',     -12.1622, -77.0156, 560, 998, 1, 0],
+        [53, 'Terán',                       'Terán',           'metro', 'Chorrillos',        'Av. Prolongación Paseo de la Rep.',    -12.1682, -77.0136, 560, 1020,1, 0],
+        [54, 'Rosario de Villa',            'Rosario Villa',   'metro', 'Chorrillos',        'Av. Prol. Paseo de la Rep. / Matellini',-12.1738,-77.0117, 560, 1042,1, 0],
+        [55, 'Terminal Matellini',          'Matellini',       'metro', 'Chorrillos',        'Av. Matellini / Ariosto Matellini',    -12.1791, -77.0099, 560, 1064,1, 1],
+
+        // --- LÍNEA 1 DEL METRO DE LIMA (56..81, 26 ESTACIONES S -> NE) ---
+        [56, 'Villa El Salvador',           'V.E.S.',          'l1',    'Villa El Salvador', 'Av. Separadora Industrial / Av. Central',-12.2073,-76.9335, 1080, 1080, 1, 1],
+        [57, 'Parque Industrial',           'P. Industrial',   'l1',    'Villa El Salvador', 'Av. Separadora Industrial / El Sol',     -12.1984,-76.9426, 1054, 1054, 1, 0],
+        [58, 'Pumacahua',                   'Pumacahua',       'l1',    'Villa María d. T.', 'Av. Pachacútec / Jr. Pumacahua',         -12.1896,-76.9498, 1028, 1028, 1, 0],
+        [59, 'Villa María',                 'Villa María',     'l1',    'Villa María d. T.', 'Av. Pachacútec / Villa María',           -12.1802,-76.9565, 1002, 1002, 1, 0],
+        [60, 'María Auxiliadora',           'M. Auxiliadora',  'l1',    'Villa María d. T.', 'Av. Pachacútec / Hosp. M. Auxiliadora',  -12.1704,-76.9632, 976,  976,  1, 0],
+        [61, 'San Juan',                    'San Juan',        'l1',    'San Juan de Mir.',  'Av. Los Héroes / Av. San Juan',          -12.1608,-76.9708, 950,  950,  1, 0],
+        [62, 'Atocongo',                    'Atocongo',        'l1',    'San Juan de Mir.',  'Av. Los Héroes / Puente Atocongo',       -12.1513,-76.9797, 924,  924,  1, 0],
+        [63, 'Jorge Chávez',                'Jorge Chávez',    'l1',    'Santiago de Surco', 'Av. Tomás Marsano / Av. Jorge Chávez',   -12.1432,-76.9885, 898,  898,  1, 0],
+        [64, 'Ayacucho',                    'Ayacucho',        'l1',    'Santiago de Surco', 'Av. Tomás Marsano / Av. Ayacucho',       -12.1355,-76.9952, 872,  872,  1, 0],
+        [65, 'Cabitos',                     'Cabitos',         'l1',    'Santiago de Surco', 'Óvalo Higuereta / Av. Aviación',         -12.1274,-77.0005, 848,  848,  1, 1],
+        [66, 'Angamos (Línea 1)',           'Angamos (L1)',    'l1',    'San Borja / Surq.', 'Av. Aviación / Av. Angamos',             -12.1109,-77.0003, 848,  822,  1, 1],
+        [67, 'San Borja Sur',               'San Borja Sur',   'l1',    'San Borja',         'Av. Aviación / Av. San Borja Sur',       -12.1004,-77.0018, 848,  780,  1, 0],
+        [68, 'La Cultura',                  'La Cultura',      'l1',    'San Borja',         'Av. Aviación / Av. Javier Prado',        -12.0866,-77.0039, 848,  734,  1, 1],
+        [69, 'Arriola',                     'Arriola',         'l1',    'La Victoria',       'Av. Aviación / Av. Nicolás Arriola',     -12.0758,-77.0085, 848,  700,  1, 0],
+        [70, 'Gamarra',                     'Gamarra',         'l1',    'La Victoria',       'Av. Aviación / Jr. Hipólito Unanue',     -12.0653,-77.0124, 848,  668,  1, 1],
+        [71, 'Miguel Grau',                 'Miguel Grau',     'l1',    'Cercado de Lima',   'Av. Grau / Av. Nicolás Ayllón',          -12.0542,-77.0128, 848,  626,  1, 1],
+        [72, 'El Ángel',                    'El Ángel',        'l1',    'El Agustino',       'Jr. Áncash / Cementerio El Ángel',       -12.0468,-77.0102, 868,  598,  1, 0],
+        [73, 'Presbítero Maestro',          'Presb. Maestro',  'l1',    'El Agustino',       'Jr. Áncash / Presbítero Maestro',        -12.0402,-77.0072, 888,  570,  1, 0],
+        [74, 'Caja de Agua',                'Caja de Agua',    'l1',    'S.J. Lurigancho',   'Av. Próceres de la Independencia',       -12.0258,-77.0046, 910,  536,  1, 0],
+        [75, 'Pirámide del Sol',            'Pirámide Sol',    'l1',    'S.J. Lurigancho',   'Av. Próceres / Av. Pirámide del Sol',    -12.0168,-77.0028, 932,  504,  1, 1],
+        [76, 'Los Jardines',                'Los Jardines',    'l1',    'S.J. Lurigancho',   'Av. Próceres / Av. Los Jardines',        -12.0082,-77.0002, 954,  472,  1, 0],
+        [77, 'Los Postes',                  'Los Postes',      'l1',    'S.J. Lurigancho',   'Av. Próceres / Av. Los Postes',          -11.9985,-76.9978, 976,  440,  1, 0],
+        [78, 'San Carlos (SJL)',            'San Carlos (L1)', 'l1',    'S.J. Lurigancho',   'Av. Próceres / Av. El Sol',              -11.9885,-76.9952, 998,  408,  1, 0],
+        [79, 'San Martín',                  'San Martín',      'l1',    'S.J. Lurigancho',   'Av. Fernando Wiesse / San Martín',       -11.9788,-76.9926, 1020, 376,  1, 0],
+        [80, 'Santa Rosa',                  'Santa Rosa',      'l1',    'S.J. Lurigancho',   'Av. Fernando Wiesse / Santa Rosa',       -11.9692,-76.9899, 1042, 344,  1, 0],
+        [81, 'Bayóvar',                     'Bayóvar',         'l1',    'S.J. Lurigancho',   'Av. Fernando Wiesse / Av. Bayóvar',      -11.9596,-76.9874, 1064, 312,  1, 1],
+
+        // --- LÍNEA 2 DEL METRO DE LIMA: ETAPA 1A OPERATIVA (82..86) ---
+        [82, 'Evitamiento (L2 E-20)',       'Evitamiento L2',  'l2',    'El Agustino / Ate', 'Carretera Central / Vía Evitamiento',    -12.0589,-76.9744, 1020, 654,  1, 1],
+        [83, 'Óvalo Santa Anita (L2 E-21)', 'Óv. Sta Anita L2','l2',    'Santa Anita',       'Carretera Central / Av. La Molina',      -12.0548,-76.9646, 1076, 654,  1, 1],
+        [84, 'Colectora Industrial (L2 E-22)','Colectora L2',   'l2',    'Santa Anita',       'Carretera Central / Colectora Ind.',     -12.0512,-76.9554, 1132, 654,  1, 0],
+        [85, 'Hermilio Valdizán (L2 E-23)', 'H. Valdizán L2',  'l2',    'Santa Anita / Ate', 'Carretera Central / Hosp. Valdizán',     -12.0476,-76.9462, 1188, 654,  1, 0],
+        [86, 'Mercado Santa Anita (L2 E-24)','Mdo. Sta Anita', 'l2',    'Santa Anita',       'Carretera Central / Mercado Productores',-12.0439,-76.9372, 1244, 654,  1, 1],
+
+        // --- CORREDOR AZUL (87..96) ---
+        [87, 'Amancaes (Rímac)',            'Amancaes (Az)',   'azul',  'Rímac',             'Av. Amancaes / 24 de Junio',             -12.0196,-77.0315, 598, 492,  1, 0],
+        [88, 'Alcázar (Rímac)',             'Alcázar (Az)',    'azul',  'Rímac',             'Av. Samuel Alcázar / Prol. Tacna',       -12.0298,-77.0342, 578, 536,  1, 1],
+        [89, 'Tacna / Emancipación (Azul)', 'Tacna/Emanc. (Az)','azul', 'Cercado de Lima',   'Av. Tacna / Av. Emancipación',           -12.0472,-77.0368, 560, 580,  1, 1],
+        [90, 'Garcilaso / Colón (Azul)',    'Garcilaso (Az)',  'azul',  'Cercado de Lima',   'Av. Garcilaso de la Vega / Paseo Colón', -12.0588,-77.0378, 492, 686,  1, 1],
+        [91, 'Risso / Arequipa (Azul)',     'Risso (Az)',      'azul',  'Lince',             'Av. Arequipa / Jr. Risso',               -12.0834,-77.0345, 492, 718,  1, 0],
+        [92, 'Arequipa / Javier Prado (Az)','Arequipa/JP (Az)','azul',  'San Isidro / Lince','Av. Arequipa / Av. Javier Prado',        -12.0906,-77.0332, 492, 742,  1, 1],
+        [93, 'Olavide (Azul)',              'Olavide (Az)',    'azul',  'San Isidro',        'Av. Arequipa / Parque Olavide',          -12.0992,-77.0316, 492, 780,  1, 0],
+        [94, 'Angamos / Arequipa (Azul)',   'Angamos (Az)',    'azul',  'Miraflores',        'Av. Arequipa / Av. Angamos',             -12.1135,-77.0289, 492, 822,  1, 1],
+        [95, 'Óvalo Miraflores / Pardo (Az)','Óv. Mirafl. (Az)','azul', 'Miraflores',        'Av. Arequipa / Óvalo de Miraflores',     -12.1198,-77.0285, 492, 854,  1, 1],
+        [96, 'Plaza Butters (Azul)',        'P. Butters (Az)', 'azul',  'Barranco',          'Av. Grau / Plaza Butters',               -12.1482,-77.0218, 492, 954,  1, 1],
+
+        // --- CORREDOR ROJO (97..107) ---
+        [97, 'Ceres / Tagore (Rojo)',       'Ceres (Rj)',      'rojo',  'Ate',               'Carretera Central / Óvalo Ceres',        -12.0375,-76.9348, 1200, 720, 1, 1],
+        [98, 'La Molina / Ingenieros (Rojo)','La Molina (Rj)', 'rojo',  'La Molina / Ate',   'Av. Javier Prado Este / Av. La Molina',  -12.0695,-76.9565, 1080, 734, 1, 1],
+        [99, 'Univ. de Lima / Camacho (Rj)','U. de Lima (Rj)', 'rojo',  'Santiago de Surco', 'Av. Javier Prado Este / Av. Golf',       -12.0846,-76.9718, 980,  734, 1, 0],
+        [100,'Circunvalación / San Luis (Rj)','Circunval. (Rj)','rojo', 'San Borja / S. Luis','Av. Javier Prado Este / San Luis',      -12.0858,-76.9885, 910,  734, 1, 1],
+        [101,'Masías / San Isidro (Rojo)',  'Masías (Rj)',     'rojo',  'San Isidro',        'Av. Javier Prado Este / Av. Rivera Nav.',-12.0902,-77.0182, 650,  734, 1, 1],
+        [102,'Salaverry / Pershing (Rojo)', 'Salaverry (Rj)',  'rojo',  'Jesús María / Mag.','Av. Sánchez Carrión / Av. Salaverry',    -12.0885,-77.0492, 412,  734, 1, 0],
+        [103,'Hospital Militar / Brasil (Rj)','Hosp. Mil. (Rj)','rojo', 'Jesús María / P. L.','Av. Pershing / Av. Brasil',              -12.0862,-77.0588, 344,  734, 1, 1],
+        [104,'La Marina / Universitaria (Rj)','La Marina (Rj)', 'rojo',  'San Miguel / P. L.','Av. La Marina / Av. Universitaria',      -12.0785,-77.0815, 254,  734, 1, 1],
+        [105,'UNMSM / San Marcos (Rojo 209)','UNMSM (Rj 209)', 'rojo',  'Cercado de Lima',   'Av. Universitaria / Puerta 3 UNMSM',     -12.0625,-77.0825, 254,  652, 1, 1],
+        [106,'Faucett / Precursores (Rojo 201)','Faucett (Rj)','rojo',  'San Miguel',        'Av. La Marina / Av. Elmer Faucett',      -12.0752,-77.0985, 184,  734, 1, 1],
+        [107,'Óvalo La Perla (Rojo 201)',   'Óv. La Perla (Rj)','rojo', 'La Perla (Callao)', 'Av. La Marina / Óvalo La Perla',         -12.0692,-77.1165, 114,  734, 1, 1],
+
+        // --- CORREDOR MORADO (108..116) ---
+        [108,'La Capilla (Morado)',         'La Capilla (Mr)', 'morado','S.J. Lurigancho',   'Av. Fernando Wiesse / La Capilla',       -11.9362,-76.9795, 1126, 260, 1, 0],
+        [109,'Montenegro (Morado)',         'Montenegro (Mr)', 'morado','S.J. Lurigancho',   'Av. Fernando Wiesse / Montenegro',       -11.9488,-76.9838, 1094, 286, 1, 1],
+        [110,'Acho / Abancay (Morado)',     'Acho (Mr)',       'morado','Rímac / Cercado',   'Vía Evitamiento / Puente Ricardo Palma', -12.0418,-77.0235, 650,  536, 1, 1],
+        [111,'Abancay / Cusco (Morado)',    'Abancay (Mr)',    'morado','Cercado de Lima',   'Av. Abancay / Jr. Cusco',                -12.0504,-77.0268, 650,  592, 1, 1],
+        [112,'Grau / Abancay (Morado)',     'Grau/Abancay (Mr)','morado','Cercado de Lima',  'Av. Abancay / Av. Grau',                 -12.0572,-77.0266, 650,  642, 1, 1],
+        [113,'Plaza Bolognesi (Morado 404)','P. Bolognesi (Mr)','morado','Cercado de Lima',  'Plaza Bolognesi / Av. Brasil',           -12.0604,-77.0418, 418,  682, 1, 1],
+        [114,'Hospital del Niño / Brasil (Mr)','Hosp. Niño (Mr)','morado','Breña / Jesús M.','Av. Brasil / Jr. Independencia',         -12.0672,-77.0478, 378,  706, 1, 0],
+        [115,'La Virgen / Magdalena (Mr 404)','Magdalena (Mr)','morado','Magdalena del Mar', 'Av. Brasil / Av. La Marina',             -12.0908,-77.0688, 304,  764, 1, 1],
+        [116,'Pardo de Zela / Lince (Mr 405)','Pardo Zela (Mr)','morado','Lince',            'Av. Petit Thouars / Av. Pardo de Zela',  -12.0862,-77.0286, 616,  718, 1, 0],
+
+        // --- LÍNEA 2 COMPLETA: TRAMO EN CONSTRUCCIÓN / PROYECCIÓN (117..138) ---
+        [117,'Puerto del Callao (L2 E-01)', 'Puerto Callao L2','l2',    'Callao',            'Av. Guardia Chalaca / Puerto Callao',    -12.0560,-77.1430, 44,   654, 0, 1],
+        [118,'Buenos Aires (L2 E-02)',      'Buenos Aires L2', 'l2',    'Callao',            'Av. Óscar R. Benavides / Buenos Aires',  -12.0562,-77.1335, 80,   654, 0, 0],
+        [119,'Juan Pablo II (L2 E-03)',     'Juan Pablo II L2','l2',    'Bellavista',        'Av. Óscar R. Benavides / J. Pablo II',   -12.0565,-77.1210, 116,  654, 0, 0],
+        [120,'Insurgentes (L2 E-04)',       'Insurgentes L2',  'l2',    'Bellavista',        'Av. Óscar R. Benavides / Insurgentes',   -12.0568,-77.1085, 152,  654, 0, 1],
+        [121,'Carmen de la Legua (L2 E-05)','Carmen Legua L2', 'l2',    'Carmen de la Legua','Av. Óscar R. Benavides / Faucett',       -12.0570,-77.0975, 188,  654, 0, 0],
+        [122,'Óscar R. Benavides (L2 E-06)','O. Benavides L2', 'l2',    'Cercado de Lima',   'Av. Óscar R. Benavides / Universitaria', -12.0572,-77.0875, 224,  654, 0, 0],
+        [123,'San Marcos (L2 E-07)',        'San Marcos L2',   'l2',    'Cercado de Lima',   'Av. Germán Amézaga / UNMSM',             -12.0574,-77.0785, 260,  654, 0, 1],
+        [124,'Elio (L2 E-08)',              'Elio L2',         'l2',    'Cercado de Lima',   'Av. Venezuela / Urb. Elio',              -12.0576,-77.0705, 294,  654, 0, 0],
+        [125,'La Alborada (L2 E-09)',       'Alborada L2',     'l2',    'Cercado de Lima',   'Av. Venezuela / Av. La Alborada',        -12.0578,-77.0628, 326,  654, 0, 0],
+        [126,'Tingo María (L2 E-10)',       'Tingo María L2',  'l2',    'Breña / Lima',      'Av. Venezuela / Av. Tingo María',        -12.0580,-77.0552, 358,  654, 0, 0],
+        [127,'Parque Murillo (L2 E-11)',    'P. Murillo L2',   'l2',    'Breña',             'Av. Arica / Parque Murillo',             -12.0584,-77.0485, 390,  654, 0, 0],
+        [128,'Plaza Bolognesi (L2 E-12)',   'P. Bolognesi L2', 'l2',    'Cercado de Lima',   'Av. 9 de Diciembre / Plaza Bolognesi',   -12.0594,-77.0414, 422,  654, 0, 1],
+        [129,'Estación Central (L2 E-13)',  'Est. Central L2', 'l2',    'Cercado de Lima',   'Paseo Colón / Estación Central Subt.',   -12.0582,-77.0352, 506,  624, 0, 1],
+        [130,'Plaza Manco Cápac (L2 E-14)', 'Manco Cápac L2',  'l2',    'La Victoria',       'Av. 28 de Julio / Pza. Manco Cápac',     -12.0618,-77.0256, 706,  654, 0, 0],
+        [131,'Cangallo (L2 E-15)',          'Cangallo L2',     'l2',    'La Victoria',       'Av. 28 de Julio / Jr. Cangallo',         -12.0636,-77.0185, 760,  654, 0, 0],
+        [132,'28 de Julio (L2 E-16)',       '28 de Julio L2',  'l2',    'La Victoria',       'Av. 28 de Julio / Av. Aviación',         -12.0658,-77.0108, 814,  654, 0, 1],
+        [133,'Nicolás Ayllón (L2 E-17)',    'N. Ayllón L2',    'l2',    'La Victoria / S.L.','Av. Nicolás Ayllón / Av. México',        -12.0666,-77.0018, 882,  654, 0, 0],
+        [134,'Circunvalación (L2 E-18)',    'Circunval. L2',   'l2',    'San Luis',          'Av. Nicolás Ayllón / Circunvalación',    -12.0672,-76.9922, 928,  654, 0, 1],
+        [135,'San Juan de Dios (L2 E-19)',  'S. Juan Dios L2', 'l2',    'San Luis / Ate',    'Av. Nicolás Ayllón / Clínica S.J. Dios', -12.0638,-76.9835, 974,  654, 0, 0],
+        [136,'Vista Alegre (L2 E-25)',      'Vista Alegre L2', 'l2',    'Ate',               'Carretera Central / Vista Alegre',       -12.0385,-76.9295, 1284, 654, 0, 0],
+        [137,'Prol. Javier Prado (L2 E-26)','Prol. J. Prado L2','l2',   'Ate',               'Carretera Central / Av. Javier Prado',   -12.0325,-76.9235, 1322, 654, 0, 1],
+        [138,'Municipalidad de Ate (L2 E-27)','Mun. de Ate L2','l2',    'Ate',               'Carretera Central / Plaza Ate',          -12.0265,-76.9175, 1360, 654, 0, 1]
+      ];
+
+      // =========================================================================
+      // 3. ENLACES REALES DEL GRAFO (TRAMOS DE LÍNEA + TRANSBORDOS INTERMODALES)
+      // =========================================================================
+      // [u, v, type, minScope] ('base' = siempre en 2026 y full; 'full' = solo en +Línea 2 Completa)
+      const RAW_EDGES = [];
+      const addSeq = (ids, type, scope = 'base') => {
+        for (let i = 0; i < ids.length - 1; i++) RAW_EDGES.push([ids[i], ids[i + 1], type, scope]);
+      };
+
+      // Metropolitano Troncal Norte + Ampliación Norte (1..28)
+      addSeq([1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28], 'metro');
+      // Metropolitano Ramal A/C (Centro Histórico)
+      addSeq([28,29,30,31,32,36], 'metro');
+      // Metropolitano Ramal B (Alfonso Ugarte)
+      addSeq([28,33,34,35,36], 'metro');
+      // Metropolitano Vía Expresa Sur (36..55)
+      addSeq([36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55], 'metro');
+
+      // Línea 1 completa (56..81)
+      addSeq([56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81], 'l1');
+
+      // Línea 2 Etapa 1A operativa (82..86)
+      addSeq([82,83,84,85,86], 'l2');
+
+      // Corredor Azul (87..96)
+      addSeq([87,88,89,90,91,92,93,94,95,96], 'azul');
+
+      // Corredor Rojo (201 + ramal 209 a UNMSM)
+      addSeq([97,98,99,100,101,102,103,104,106,107], 'rojo');
+      RAW_EDGES.push([104, 105, 'rojo', 'base']); // Ramal 209 a UNMSM
+
+      // Corredor Morado (SJL -> Centro -> Magdalena 404 y Lince 405)
+      addSeq([108,109,110,111,112,113,114,115], 'morado');
+      RAW_EDGES.push([112, 38, 'morado', 'base']);   // 405: Grau/Abancay -> México
+      RAW_EDGES.push([38, 116, 'morado', 'base']);   // 405: México -> Pardo de Zela
+      RAW_EDGES.push([116, 41, 'morado', 'base']);   // 405: Pardo de Zela -> Canaval y Moreyra
+
+      // Transbordos intermodales reales (Operación 2026)
+      const TRANSFERS_BASE = [
+        [88, 28],   // Alcázar (Azul) <-> Caquetá (Metrop.)
+        [88, 110],  // Alcázar (Azul) <-> Acho (Morado)
+        [89, 30],   // Tacna/Emancipación (Azul) <-> Tacna (Metrop.)
+        [89, 111],  // Tacna/Emancipación (Azul) <-> Abancay/Cusco (Morado 412)
+        [111, 31],  // Abancay/Cusco (Morado) <-> Jr. de la Unión (Metrop.)
+        [90, 36],   // Garcilaso/Colón (Azul) <-> Estación Central (Metrop.)
+        [90, 113],  // Garcilaso/Colón (Azul) <-> Plaza Bolognesi (Morado 404)
+        [113, 35],  // Plaza Bolognesi (Morado) <-> España (Metrop.)
+        [112, 36],  // Grau/Abancay (Morado) <-> Estación Central (Metrop.)
+        [112, 71],  // Grau/Abancay (Morado) <-> Miguel Grau (L1)
+        [109, 81],  // Montenegro (Morado) <-> Bayóvar (L1)
+        [75, 110],  // Pirámide del Sol (L1) <-> Acho/Abancay (Morado)
+        [38, 70],   // México (Metrop.) <-> Gamarra (L1)
+        [114, 103], // Hospital del Niño (Morado) <-> Hospital Militar/Brasil (Rojo)
+        [103, 115], // Hospital Militar/Brasil (Rojo) <-> La Virgen/Magdalena (Morado)
+        [92, 101],  // Arequipa/J. Prado (Azul) <-> Masías (Rojo)
+        [101, 40],  // Masías (Rojo) <-> Javier Prado (Metrop.)
+        [101, 68],  // Masías (Rojo) <-> La Cultura (L1)
+        [68, 100],  // La Cultura (L1) <-> Circunvalación/San Luis (Rojo)
+        [98, 83],   // La Molina/Ingenieros (Rojo) <-> Óvalo Santa Anita (L2 E-21)
+        [83, 97],   // Óvalo Santa Anita (L2 E-21) <-> Ceres/Tagore (Rojo)
+        [94, 44],   // Angamos/Arequipa (Azul) <-> Angamos (Metrop.)
+        [44, 66],   // Angamos (Metrop.) <-> Angamos (L1)
+        [95, 45],   // Óvalo Miraflores/Pardo (Azul) <-> Ricardo Palma (Metrop.)
+        [96, 50]    // Plaza Butters (Azul) <-> Bulevar (Metrop.)
+      ];
+      TRANSFERS_BASE.forEach(([u, v]) => RAW_EDGES.push([u, v, 'transfer', 'base']));
+
+      // Línea 2 Completa: enlaces subterráneos E-01..E-20 y E-24..E-27 + transbordos
+      addSeq([117,118,119,120,121,122,123,124,125,126,127,128,129,130,131,132,133,134,135,82], 'l2', 'full');
+      addSeq([86,136,137,138], 'l2', 'full');
+      const TRANSFERS_FULL = [
+        [120, 106], // Insurgentes (L2 E-04) <-> Faucett/Precursores (Rojo)
+        [123, 105], // San Marcos (L2 E-07) <-> UNMSM (Rojo 209)
+        [128, 113], // Plaza Bolognesi (L2 E-12) <-> Plaza Bolognesi (Morado)
+        [129, 36],  // Estación Central (L2 E-13) <-> Estación Central (Metrop.)
+        [132, 70],  // 28 de Julio (L2 E-16) <-> Gamarra (L1)
+        [134, 100], // Circunvalación (L2 E-18) <-> Circunvalación/San Luis (Rojo)
+        [137, 97]   // Prol. Javier Prado (L2 E-26) <-> Ceres/Tagore (Rojo)
+      ];
+      TRANSFERS_FULL.forEach(([u, v]) => RAW_EDGES.push([u, v, 'transfer', 'full']));
+
+      // =========================================================================
+      // 4. SUBGRAFO CLÁSICO DE LA EXPOSICIÓN (12 ESTACIONES, 14 ENLACES)
+      // =========================================================================
+      const EXPO_STATIONS = [
+        [1,  'Naranjal',          'Naranjal',     'metro',  'Independencia',    'Terminal Norte Metrop.',   -11.9827, -77.0586, 120, 420, 1, 1],
+        [2,  'UNI',               'UNI',          'metro',  'Rímac / S.M.P.',   'Puerta 3 UNI',             -12.0242, -77.0489, 270, 420, 1, 1],
+        [3,  'Caquetá',           'Caquetá',      'metro',  'Rímac',            'Óvalo Caquetá',            -12.0331, -77.0436, 430, 420, 1, 1],
+        [4,  'Estación Central',  'Est. Central', 'metro',  'Cercado de Lima',  'Paseo Héroes Navales',     -12.0577, -77.0360, 620, 420, 1, 1],
+        [5,  'Javier Prado',      'Javier Prado', 'metro',  'San Isidro / Lince','Vía Expresa / J. Prado',  -12.0894, -77.0235, 830, 420, 1, 1],
+        [6,  'Matellini',         'Matellini',    'metro',  'Chorrillos',       'Terminal Sur Metrop.',     -12.1791, -77.0099, 1040,420, 1, 1],
+        [7,  'Bayóvar',           'Bayóvar',      'l1',     'S.J. Lurigancho',  'Terminal Norte L1',        -11.9596, -76.9874, 410, 190, 1, 1],
+        [8,  'Miguel Grau',       'Grau',         'l1',     'Cercado de Lima',  'Av. Grau / L1',            -12.0542, -77.0128, 620, 190, 1, 1],
+        [9,  'La Cultura',        'La Cultura',   'l1',     'San Borja',        'Av. Aviación / J. Prado',  -12.0866, -77.0039, 830, 190, 1, 1],
+        [10, 'Villa El Salvador', 'V.E.S.',       'l1',     'Villa El Salvador','Terminal Sur L1',          -12.2073, -76.9335, 1040,190, 1, 1],
+        [11, 'Arequipa',          'Arequipa',     'azul',   'Lince / S. Isidro','Corredor Azul',            -12.0906, -77.0332, 620, 585, 1, 1],
+        [12, 'La Marina',         'La Marina',    'rojo',   'San Miguel',       'Corredor Rojo',            -12.0785, -77.0815, 620, 725, 1, 1]
+      ];
+      const EXPO_EDGES = [
+        [1,2,'metro'],[2,3,'metro'],[3,4,'metro'],[4,5,'metro'],[5,6,'metro'],
+        [7,8,'l1'],[8,9,'l1'],[9,10,'l1'],
+        [4,8,'transfer'],[5,9,'transfer'],[3,11,'azul'],[11,5,'azul'],[3,12,'rojo'],[12,5,'rojo']
+      ];
+
+      // =========================================================================
+      // 5. ESTADO GLOBAL Y CONSTRUCCIÓN DEL GRAFO SIMPLE (STRUCT GRAPH)
+      // =========================================================================
+      const state = {
+        scope: '2026',        // '2026' | 'full' | 'expo'
+        mode: 'bfs',          // 'bfs' | 'dfs' | 'cmp'
+        view: 'geo',          // 'geo' | 'sch' | 'osm'
+        fare: 'gen',          // 'gen' | 'univ'
+        clickMode: 'toggle',  // 'toggle' | 'edge' | 'origin' | 'dest'
+        origin: 26,           // UNI
+        dest: 68,             // La Cultura
+        closedStations: new Set(),
+        closedEdges: new Set(), // keys "min-max"
+        disabledSystems: new Set(),
+        showLabels: 'auto',   // 'auto' | 'all'
+        showArticulation: false,
+        selectedIslandIdx: null,
+        selectedRingIdx: null,
+        dark: false,
+        // Simulación paso a paso
+        steps: [],
+        stepIdx: 0,
+        timer: null,
+        // Pan & Zoom SVG
+        vb: { x: 0, y: 0, w: 1200, h: 840 }
+      };
+
+      // Construcción de grafo activo según alcance
+      let ACTIVE_GRAPH = null;
+
+      function buildActiveGraph() {
+        let rawSt = [];
+        let rawEd = [];
+        if (state.scope === 'expo') {
+          rawSt = EXPO_STATIONS;
+          rawEd = EXPO_EDGES.map(([u, v, t]) => [u, v, t, 'base']);
+        } else {
+          rawSt = RAW_STATIONS.filter((r) => state.scope === 'full' || r[10] === 1);
+          rawEd = RAW_EDGES.filter((e) => state.scope === 'full' || e[3] === 'base');
+        }
+
+        const stations = rawSt.map((r) => ({
+          id: r[0], name: r[1], short: r[2], sys: r[3], district: r[4], ref: r[5],
+          lat: r[6], lng: r[7], sx: r[8], sy: r[9], op2026: r[10] === 1, major: r[11] === 1
+        }));
+        const byId = {};
+        const maxId = stations.reduce((m, s) => Math.max(m, s.id), 0);
+        stations.forEach((s) => { byId[s.id] = s; });
+
+        // Deduplicar arcos para garantizar grafo simple (sin multiarcos)
+        const edgeMap = new Map();
+        const edges = [];
+        const adj = Array.from({ length: maxId + 1 }, () => []);
+
+        rawEd.forEach(([u, v, type]) => {
+          if (!byId[u] || !byId[v] || u === v) return;
+          const a = Math.min(u, v), b = Math.max(u, v);
+          const key = `${a}-${b}`;
+          if (edgeMap.has(key)) return;
+          const edgeObj = { u, v, a, b, key, type };
+          edgeMap.set(key, edgeObj);
+          edges.push(edgeObj);
+          adj[u].push(v);
+          adj[v].push(u);
+        });
+
+        ACTIVE_GRAPH = { stations, byId, edges, edgeMap, adj, maxId, n: stations.length };
+      }
+
+      // Coordenadas geográficas proyectadas al lienzo SVG (con proporción cos(-12°) para Lima)
+      const GEO_BOUNDS = {
+        minLat: -12.222, maxLat: -11.882,
+        minLng: -77.158, maxLng: -76.905
+      };
+
+      function projectGeo(lat, lng) {
+        const padX = 58, padY = 38, W = 1200, H = 840;
+        const cosLat = Math.cos((-12.05 * Math.PI) / 180);
+        const spanX = (GEO_BOUNDS.maxLng - GEO_BOUNDS.minLng) * cosLat;
+        const spanY = (GEO_BOUNDS.maxLat - GEO_BOUNDS.minLat);
+        const scale = Math.min((W - padX * 2) / spanX, (H - padY * 2) / spanY);
+        const usedW = spanX * scale;
+        const usedH = spanY * scale;
+        const offX = (W - usedW) / 2;
+        const offY = (H - usedH) / 2;
+        const x = offX + (lng - GEO_BOUNDS.minLng) * cosLat * scale;
+        const y = offY + (GEO_BOUNDS.maxLat - lat) * scale;
+        return { x, y };
+      }
+
+      function getPos(st) {
+        if (state.view === 'sch') {
+          if (state.scope === 'expo') return { x: st.sx, y: st.sy };
+          // Reescalar esquemático 1400x1120 -> 1200x840
+          return { x: (st.sx / 1400) * 1140 + 30, y: (st.sy / 1120) * 780 + 30 };
+        }
+        return projectGeo(st.lat, st.lng);
+      }
+
+      function haversineKm(lat1, lng1, lat2, lng2) {
+        const R = 6371;
+        const dLat = ((lat2 - lat1) * Math.PI) / 180;
+        const dLng = ((lng2 - lng1) * Math.PI) / 180;
+        const a = Math.sin(dLat / 2) ** 2 +
+                  Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
+        return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      }
+
+      // Regla de Skiena: valid_edge(u, v) considerando estaciones bloqueadas, sistemas apagados y cortes de tramo
+      function isStationBlocked(id) {
+        const st = ACTIVE_GRAPH.byId[id];
+        if (!st) return true;
+        return state.closedStations.has(id) || state.disabledSystems.has(st.sys);
+      }
+
+      function isEdgeBlocked(u, v) {
+        if (isStationBlocked(u) || isStationBlocked(v)) return true;
+        const key = `${Math.min(u, v)}-${Math.max(u, v)}`;
+        return state.closedEdges.has(key);
+      }
+
+      // =========================================================================
+      // 6. MOTOR ALGORÍTMICO O(V + E): BFS, DFS, ISLAS, CICLOS Y ARTICULACIÓN
+      // =========================================================================
+      function runBfsFull(origin, dest) {
+        const { maxId, adj, stations } = ACTIVE_GRAPH;
+        const disc = new Array(maxId + 1).fill(false);
+        const proc = new Array(maxId + 1).fill(false);
+        const parent = new Array(maxId + 1).fill(-1);
+        const dist = new Array(maxId + 1).fill(-1);
+        const steps = [];
+        let inspectedEdges = 0;
+        let maxQueue = 0;
+
+        const t0 = performance.now();
+
+        if (isStationBlocked(origin) || isStationBlocked(dest)) {
+          steps.push({
+            kind: 'bfs', disc: disc.slice(), proc: proc.slice(), parent: parent.slice(), dist: dist.slice(),
+            queue: [], activeV: null, activeEdge: null,
+            msg: `Bloqueo activo en ${isStationBlocked(origin) ? 'origen' : 'destino'}: valid_edge() impide iniciar recorrido.`
+          });
+          return {
+            reachable: false, reason: 'closed_endpoint', path: [], edgeKeys: new Set(), hops: Infinity,
+            disc, proc, parent, dist, steps, inspectedEdges: 0, maxQueue: 0, timeUs: (performance.now() - t0) * 1000
+          };
+        }
+
+        const q = [origin];
+        disc[origin] = true;
+        dist[origin] = 0;
+        maxQueue = 1;
+        steps.push({
+          kind: 'bfs', disc: disc.slice(), proc: proc.slice(), parent: parent.slice(), dist: dist.slice(),
+          queue: q.slice(), activeV: origin, activeEdge: null,
+          msg: `Inicio BFS: q.push(${ACTIVE_GRAPH.byId[origin].short}), discovered=true, nivel=0.`
+        });
+
+        let foundDest = (origin === dest);
+        while (q.length > 0) {
+          const v = q.shift();
+          proc[v] = true;
+          steps.push({
+            kind: 'bfs', disc: disc.slice(), proc: proc.slice(), parent: parent.slice(), dist: dist.slice(),
+            queue: q.slice(), activeV: v, activeEdge: null,
+            msg: `Desencola ${ACTIVE_GRAPH.byId[v].short} (Nivel ${dist[v]}) → processed=true.`
+          });
+
+          if (v === dest) {
+            foundDest = true;
+          }
+
+          for (const y of adj[v]) {
+            if (isEdgeBlocked(v, y)) continue;
+            inspectedEdges++;
+            if (!disc[y]) {
+              q.push(y);
+              if (q.length > maxQueue) maxQueue = q.length;
+              disc[y] = true;
+              parent[y] = v;
+              dist[y] = dist[v] + 1;
+              if (steps.length < 350) {
+                steps.push({
+                  kind: 'bfs', disc: disc.slice(), proc: proc.slice(), parent: parent.slice(), dist: dist.slice(),
+                  queue: q.slice(), activeV: v, activeEdge: [v, y],
+                  msg: `Descubre ${ACTIVE_GRAPH.byId[y].short} desde ${ACTIVE_GRAPH.byId[v].short} (Nivel ${dist[y]}).`
+                });
+              }
+            }
+          }
+          if (foundDest && dist[v] >= dist[dest]) {
+            // Continuamos solo si queremos cubrir pasos o terminamos al hallar nivel óptimo
+          }
+        }
+
+        const timeUs = Math.max(1, Math.round((performance.now() - t0) * 1000));
+
+        if (!disc[dest]) {
+          steps.push({
+            kind: 'bfs', disc: disc.slice(), proc: proc.slice(), parent: parent.slice(), dist: dist.slice(),
+            queue: [], activeV: null, activeEdge: null,
+            msg: `Cola vacía: ${ACTIVE_GRAPH.byId[dest].short} no fue alcanzado (islas separadas).`
+          });
+          return {
+            reachable: false, reason: 'disconnected', path: [], edgeKeys: new Set(), hops: Infinity,
+            disc, proc, parent, dist, steps, inspectedEdges, maxQueue, timeUs
+          };
+        }
+
+        // Reconstrucción find_path(origin, dest, parent)
+        const path = [];
+        const edgeKeys = new Set();
+        let cur = dest;
+        let guard = 0;
+        while (cur !== -1 && guard <= stations.length + 2) {
+          guard++;
+          path.unshift(cur);
+          if (parent[cur] !== -1) {
+            edgeKeys.add(`${Math.min(cur, parent[cur])}-${Math.max(cur, parent[cur])}`);
+          }
+          cur = parent[cur];
+        }
+
+        steps.push({
+          kind: 'bfs', disc: disc.slice(), proc: proc.slice(), parent: parent.slice(), dist: dist.slice(),
+          queue: [], activeV: dest, activeEdge: null,
+          msg: `find_path(${ACTIVE_GRAPH.byId[origin].short}, ${ACTIVE_GRAPH.byId[dest].short}): ruta mínima de ${dist[dest]} tramos lista.`
+        });
+
+        return {
+          reachable: true, path, edgeKeys, hops: dist[dest],
+          disc, proc, parent, dist, steps, inspectedEdges, maxQueue, timeUs
+        };
+      }
+
+      // Ruta alternativa con mínimo número de transbordos (para nota comparativa ATU)
+      function findMinTransferPath(origin, dest) {
+        if (isStationBlocked(origin) || isStationBlocked(dest)) return null;
+        if (origin === dest) return null;
+        const { adj, byId, edges, edgeMap } = ACTIVE_GRAPH;
+        // Dijkstra simple sobre estado (node, lastSys) con peso (transbordos * 1000 + 1)
+        const distMap = new Map();
+        const prevMap = new Map();
+        const pq = [];
+
+        const startKey = `${origin}|init`;
+        distMap.set(startKey, 0);
+        pq.push({ key: startKey, node: origin, sys: 'init', cost: 0 });
+
+        while (pq.length > 0) {
+          pq.sort((a, b) => a.cost - b.cost);
+          const cur = pq.shift();
+          if (cur.cost > (distMap.get(cur.key) ?? Infinity)) continue;
+          if (cur.node === dest) {
+            const path = [];
+            let k = cur.key;
+            while (k) {
+              const p = prevMap.get(k);
+              path.unshift(parseInt(k.split('|')[0], 10));
+              k = p;
+            }
+            return { path, transfers: Math.floor(cur.cost / 1000), hops: path.length - 1 };
+          }
+
+          for (const y of adj[cur.node]) {
+            if (isEdgeBlocked(cur.node, y)) continue;
+            const eObj = edgeMap.get(`${Math.min(cur.node, y)}-${Math.max(cur.node, y)}`);
+            const edgeSys = (eObj && eObj.type !== 'transfer') ? eObj.type : byId[y].sys;
+            const addTransfer = (cur.sys !== 'init' && cur.sys !== edgeSys) ? 1000 : 0;
+            const nextCost = cur.cost + addTransfer + 1;
+            const nk = `${y}|${edgeSys}`;
+            if (nextCost < (distMap.get(nk) ?? Infinity)) {
+              distMap.set(nk, nextCost);
+              prevMap.set(nk, cur.key);
+              pq.push({ key: nk, node: y, sys: edgeSys, cost: nextCost });
+            }
+          }
+        }
+        return null;
+      }
+
+      function runDfsAudit(origin, dest) {
+        const { maxId, adj, stations } = ACTIVE_GRAPH;
+        const disc = new Array(maxId + 1).fill(false);
+        const proc = new Array(maxId + 1).fill(false);
+        const parent = new Array(maxId + 1).fill(-1);
+        const islandOf = new Array(maxId + 1).fill(-1);
+        const tin = new Array(maxId + 1).fill(0);
+        const low = new Array(maxId + 1).fill(0);
+        const isArticulation = new Array(maxId + 1).fill(false);
+        const subSize = new Array(maxId + 1).fill(0);
+
+        const islands = [];
+        const rings = [];
+        const ringEdgeKeys = new Set();
+        const steps = [];
+        const stack = [];
+        let timer = 0;
+        let inspectedEdges = 0;
+        let maxStack = 0;
+
+        const t0 = performance.now();
+
+        function traceCycle(y, x) {
+          const seq = [];
+          let cur = x;
+          let guard = 0;
+          while (cur !== -1 && guard <= stations.length + 2) {
+            guard++;
+            seq.unshift(cur);
+            if (cur === y) break;
+            cur = parent[cur];
+          }
+          return seq;
+        }
+
+        function walk(v, islandIdx, isRoot) {
+          disc[v] = true;
+          islandOf[v] = islandIdx;
+          islands[islandIdx].push(v);
+          stack.push(v);
+          if (stack.length > maxStack) maxStack = stack.length;
+
+          timer++;
+          tin[v] = low[v] = timer;
+          subSize[v] = 1;
+          let children = 0;
+          let isolatedOnCut = 0;
+
+          if (steps.length < 350) {
+            steps.push({
+              kind: 'dfs', disc: disc.slice(), proc: proc.slice(), parent: parent.slice(), dist: null,
+              stack: stack.slice(), activeV: v, activeEdge: null,
+              msg: `Entra dfs(${ACTIVE_GRAPH.byId[v].short}) [Isla #${islandIdx + 1}] → apila y marca discovered=true.`
+            });
+          }
+
+          for (const y of adj[v]) {
+            if (isEdgeBlocked(v, y)) continue;
+            inspectedEdges++;
+            if (!disc[y]) {
+              children++;
+              parent[y] = v;
+              if (steps.length < 350) {
+                steps.push({
+                  kind: 'dfs', disc: disc.slice(), proc: proc.slice(), parent: parent.slice(), dist: null,
+                  stack: stack.slice(), activeV: v, activeEdge: [v, y],
+                  msg: `Profundiza ${ACTIVE_GRAPH.byId[v].short} → ${ACTIVE_GRAPH.byId[y].short}.`
+                });
+              }
+              walk(y, islandIdx, false);
+              subSize[v] += subSize[y];
+              low[v] = Math.min(low[v], low[y]);
+              if (!isRoot && low[y] >= tin[v]) {
+                isArticulation[v] = true;
+                isolatedOnCut += subSize[y];
+              }
+            } else if (!proc[y]) {
+              low[v] = Math.min(low[v], tin[y]);
+              if (parent[v] !== y) {
+                const key = `${Math.min(v, y)}-${Math.max(v, y)}`;
+                ringEdgeKeys.add(key);
+                const cyc = traceCycle(y, v);
+                rings.push({ u: v, v: y, seq: cyc, key });
+                if (steps.length < 350) {
+                  steps.push({
+                    kind: 'dfs', disc: disc.slice(), proc: proc.slice(), parent: parent.slice(), dist: null,
+                    stack: stack.slice(), activeV: v, activeEdge: [v, y],
+                    msg: `¡Anillo detectado! Arco hacia atrás (${ACTIVE_GRAPH.byId[v].short}, ${ACTIVE_GRAPH.byId[y].short}).`
+                  });
+                }
+              }
+            }
+          }
+
+          if (isRoot && children > 1) {
+            isArticulation[v] = true;
+          }
+
+          proc[v] = true;
+          stack.pop();
+          if (steps.length < 350) {
+            steps.push({
+              kind: 'dfs', disc: disc.slice(), proc: proc.slice(), parent: parent.slice(), dist: null,
+              stack: stack.slice(), activeV: parent[v] !== -1 ? parent[v] : null, activeEdge: null,
+              msg: `Backtrack desde ${ACTIVE_GRAPH.byId[v].short} → processed=true, desapila.`
+            });
+          }
+          return isolatedOnCut;
+        }
+
+        // Ordenar inicio desde `origin` primero si no está bloqueado para comparar rutas DFS vs BFS
+        const order = [];
+        if (!isStationBlocked(origin)) order.push(origin);
+        stations.forEach((s) => { if (s.id !== origin) order.push(s.id); });
+
+        for (const id of order) {
+          if (!isStationBlocked(id) && !disc[id]) {
+            const idx = islands.length;
+            islands.push([]);
+            walk(id, idx, true);
+          }
+        }
+
+        // Calcular impacto exacto de cada punto de articulación (cuántas estaciones quedarían desconectadas o cuántas islas nuevas crea)
+        const articPoints = [];
+        stations.forEach((s) => {
+          if (isArticulation[s.id] && !isStationBlocked(s.id)) {
+            const islSize = islands[islandOf[s.id]].length;
+            // Contar subcomponentes reales al remover s.id dentro de su isla
+            const islNodes = islands[islandOf[s.id]];
+            const seen = new Set([s.id]);
+            const compSizes = [];
+            for (const nid of islNodes) {
+              if (!seen.has(nid)) {
+                const q = [nid];
+                seen.add(nid);
+                let sz = 0;
+                while (q.length > 0) {
+                  const u = q.shift();
+                  sz++;
+                  for (const w of adj[u]) {
+                    if (!seen.has(w) && !isEdgeBlocked(u, w)) {
+                      seen.add(w);
+                      q.push(w);
+                    }
+                  }
+                }
+                compSizes.push(sz);
+              }
+            }
+            compSizes.sort((a, b) => b - a);
+            const isolatedCount = compSizes.slice(1).reduce((a, b) => a + b, 0);
+            if (compSizes.length > 1) {
+              articPoints.push({
+                id: s.id,
+                station: s,
+                parts: compSizes.length,
+                isolatedCount,
+                islSize
+              });
+            }
+          }
+        });
+        articPoints.sort((a, b) => b.isolatedCount - a.isolatedCount);
+
+        // Reconstruir camino en el bosque DFS desde origin hasta dest (si están en la misma isla)
+        const dfsPath = [];
+        const dfsEdgeKeys = new Set();
+        if (!isStationBlocked(origin) && !isStationBlocked(dest) && islandOf[origin] === islandOf[dest] && islandOf[origin] !== -1) {
+          let cur = dest;
+          let guard = 0;
+          while (cur !== -1 && guard <= stations.length + 2) {
+            guard++;
+            dfsPath.unshift(cur);
+            if (parent[cur] !== -1) {
+              dfsEdgeKeys.add(`${Math.min(cur, parent[cur])}-${Math.max(cur, parent[cur])}`);
+            }
+            cur = parent[cur];
+          }
+        }
+
+        const timeUs = Math.max(1, Math.round((performance.now() - t0) * 1000));
+
+        steps.push({
+          kind: 'dfs', disc: disc.slice(), proc: proc.slice(), parent: parent.slice(), dist: null,
+          stack: [], activeV: null, activeEdge: null,
+          msg: `Auditoría DFS finalizada: ${islands.length} isla(s), ${rings.length} anillo(s), ${articPoints.length} estación(es) crítica(s).`
+        });
+
+        return {
+          islands, islandOf, rings, ringEdgeKeys, articPoints, isArticulation,
+          dfsPath, dfsEdgeKeys, disc, proc, parent, steps, inspectedEdges, maxStack, timeUs
+        };
+      }
+
+      // =========================================================================
+      // 7. CÁLCULO DE ITINERARIO, TIEMPO, DISTANCIA KM Y TARIFA REAL ATU
+      // =========================================================================
+      function analyzeItinerary(path) {
+        if (!path || path.length < 2) {
+          return { legs: [], totalKm: 0, totalMin: 0, transfers: 0, fare: 0, fareDetail: '' };
+        }
+        const { byId, edgeMap } = ACTIVE_GRAPH;
+        const legs = [];
+        let curLeg = null;
+        let totalKm = 0;
+        let totalMin = 0;
+
+        for (let i = 0; i < path.length - 1; i++) {
+          const u = path[i], v = path[i + 1];
+          const stU = byId[u], stV = byId[v];
+          const eObj = edgeMap.get(`${Math.min(u, v)}-${Math.max(u, v)}`);
+          const km = haversineKm(stU.lat, stU.lng, stV.lat, stV.lng);
+          totalKm += km;
+
+          const isTransferEdge = eObj && eObj.type === 'transfer';
+          const sysId = isTransferEdge ? 'transfer' : (eObj ? eObj.type : stV.sys);
+
+          if (isTransferEdge) {
+            totalMin += 4.0; // Caminata de transbordo promedio ATU (4 min)
+            legs.push({
+              type: 'transfer',
+              from: stU,
+              to: stV,
+              stops: [u, v],
+              km,
+              min: 4.0
+            });
+            curLeg = null;
+          } else {
+            const sys = SYSTEMS[sysId] || SYSTEMS[stU.sys];
+            const segMin = (km / sys.speedKmh) * 60 + sys.dwellMin;
+            totalMin += segMin;
+            if (!curLeg || curLeg.sysId !== sysId) {
+              curLeg = {
+                type: 'ride',
+                sysId,
+                sys,
+                stops: [u, v],
+                km,
+                min: segMin
+              };
+              legs.push(curLeg);
+            } else {
+              curLeg.stops.push(v);
+              curLeg.km += km;
+              curLeg.min += segMin;
+            }
+          }
+        }
+
+        // Contar cambios entre sistemas de transporte reales
+        const rideLegs = legs.filter((l) => l.type === 'ride');
+        let transfers = 0;
+        const systemsUsed = [];
+        for (let i = 0; i < rideLegs.length; i++) {
+          if (i === 0 || rideLegs[i].sysId !== rideLegs[i - 1].sysId) {
+            systemsUsed.push(rideLegs[i].sysId);
+            if (i > 0) transfers++;
+          }
+        }
+
+        // Cálculo realista de tarifa ATU (cobrando por cada cambio de sistema, con nota de tarifa integrada en corredores)
+        let fare = 0;
+        const parts = [];
+        const isUniv = state.fare === 'univ';
+        const corredores = new Set(['azul', 'rojo', 'morado']);
+        let prevCorredor = null;
+
+        systemsUsed.forEach((sid) => {
+          const s = SYSTEMS[sid];
+          let price = isUniv ? s.fareUniv : s.fareGen;
+          if (corredores.has(sid) && prevCorredor && prevCorredor !== sid && !isUniv) {
+            // Descuento referencial de tarifa integrada entre corredores complementarios
+            price = Math.max(0.60, +(price - 1.00).toFixed(2));
+            parts.push(`${s.short} S/ ${price.toFixed(2)} (integrado)`);
+          } else {
+            parts.push(`${s.short} S/ ${price.toFixed(2)}`);
+          }
+          fare += price;
+          prevCorredor = corredores.has(sid) ? sid : null;
+        });
+
+        return {
+          legs,
+          totalKm,
+          totalMin: Math.round(totalMin),
+          transfers,
+          fare,
+          fareDetail: parts.join(' + ')
+        };
+      }
+
+      // =========================================================================
+      // 8. RENDERIZADO SVG (GEOGRÁFICO GPS + ESQUEMÁTICO ATU) Y LEAFLET (OSM)
+      // =========================================================================
+      let lastBfsRes = null;
+      let lastDfsRes = null;
+      let leafletMap = null;
+      let leafletLayerGroup = null;
+      let leafletReady = false;
+
+      function renderSvgMap() {
+        const svg = document.getElementById('mapSvg');
+        const NS = 'http://www.w3.org/2000/svg';
+        while (svg.firstChild) svg.removeChild(svg.firstChild);
+
+        svg.setAttribute('viewBox', `${state.vb.x} ${state.vb.y} ${state.vb.w} ${state.vb.h}`);
+        const zoomFactor = 1200 / state.vb.w;
+
+        // Fondo geográfico vectorial de Lima Metropolitana y Callao (solo en modo Geográfico GPS)
+        if (state.view === 'geo' && state.scope !== 'expo') {
+          const bgGroup = document.createElementNS(NS, 'g');
+          // Polígono del Océano Pacífico (costa oeste de Lima: Ventanilla/Callao -> La Punta -> Costa Verde -> Chorrillos -> VES)
+          const coastPts = [
+            [-11.88, -77.16], [-11.88, -77.135], [-11.98, -77.135], [-12.045, -77.152],
+            [-12.065, -77.162], [-12.075, -77.125], [-12.088, -77.088], [-12.118, -77.046],
+            [-12.155, -77.028], [-12.185, -77.026], [-12.225, -76.960], [-12.225, -77.16]
+          ].map(([la, ln]) => {
+            const p = projectGeo(la, ln);
+            return `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
+          }).join(' ');
+
+          const sea = document.createElementNS(NS, 'polygon');
+          sea.setAttribute('points', coastPts);
+          sea.setAttribute('fill', 'var(--sea-fill)');
+          sea.setAttribute('stroke', 'var(--sea-stroke)');
+          sea.setAttribute('stroke-width', '2');
+          bgGroup.appendChild(sea);
+
+          // Isla San Lorenzo referencial
+          const islPts = [[-12.075,-77.235],[-12.09,-77.19],[-12.11,-77.195],[-12.095,-77.24]].map(([la, ln]) => {
+            const p = projectGeo(la, ln);
+            return `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
+          }).join(' ');
+          const isl = document.createElementNS(NS, 'polygon');
+          isl.setAttribute('points', islPts);
+          isl.setAttribute('fill', 'var(--land-fill)');
+          isl.setAttribute('stroke', 'var(--sea-stroke)');
+          bgGroup.appendChild(isl);
+
+          // Río Rímac y Río Chillón
+          const rimacPts = [[-12.018,-76.91],[-12.032,-76.96],[-12.040,-77.015],[-12.041,-77.055],[-12.036,-77.105],[-12.032,-77.145]].map(([la,ln])=>{
+            const p = projectGeo(la, ln); return `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
+          }).join(' ');
+          const rimac = document.createElementNS(NS, 'polyline');
+          rimac.setAttribute('points', rimacPts);
+          rimac.setAttribute('fill', 'none');
+          rimac.setAttribute('stroke', 'var(--river-stroke)');
+          rimac.setAttribute('stroke-width', '3.5');
+          rimac.setAttribute('stroke-linecap', 'round');
+          rimac.setAttribute('opacity', '0.7');
+          bgGroup.appendChild(rimac);
+
+          const chillonPts = [[-11.915,-76.99],[-11.930,-77.04],[-11.944,-77.08],[-11.955,-77.13]].map(([la,ln])=>{
+            const p = projectGeo(la, ln); return `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
+          }).join(' ');
+          const chillon = document.createElementNS(NS, 'polyline');
+          chillon.setAttribute('points', chillonPts);
+          chillon.setAttribute('fill', 'none');
+          chillon.setAttribute('stroke', 'var(--river-stroke)');
+          chillon.setAttribute('stroke-width', '2.5');
+          chillon.setAttribute('opacity', '0.55');
+          bgGroup.appendChild(chillon);
+
+          // Etiquetas distritales
+          const districts = [
+            ['CARABAYLLO', -11.898, -77.022], ['COMAS', -11.942, -77.032],
+            ['INDEPENDENCIA', -11.992, -77.042], ['S.J. DE LURIGANCHO', -11.985, -76.965],
+            ['CALLAO', -12.045, -77.125], ['CERCADO DE LIMA', -12.052, -77.058],
+            ['SANTA ANITA / ATE', -12.042, -76.942], ['SAN ISIDRO', -12.098, -77.038],
+            ['SAN BORJA', -12.094, -76.992], ['MIRAFLORES', -12.123, -77.032],
+            ['CHORRILLOS', -12.172, -77.008], ['VILLA EL SALVADOR', -12.202, -76.955]
+          ];
+          districts.forEach(([txt, la, ln]) => {
+            const p = projectGeo(la, ln);
+            const t = document.createElementNS(NS, 'text');
+            t.setAttribute('x', p.x); t.setAttribute('y', p.y);
+            t.setAttribute('text-anchor', 'middle');
+            t.setAttribute('font-family', 'JetBrains Mono, monospace');
+            t.setAttribute('font-size', String(9.5 / Math.sqrt(zoomFactor)));
+            t.setAttribute('font-weight', '800');
+            t.setAttribute('letter-spacing', '0.08em');
+            t.setAttribute('fill', 'var(--district-ink)');
+            t.setAttribute('opacity', '0.68');
+            t.textContent = txt;
+            bgGroup.appendChild(t);
+          });
+
+          const oceanTxtPos = projectGeo(-12.14, -77.11);
+          const ot = document.createElementNS(NS, 'text');
+          ot.setAttribute('x', oceanTxtPos.x); ot.setAttribute('y', oceanTxtPos.y);
+          ot.setAttribute('text-anchor', 'middle');
+          ot.setAttribute('font-family', 'JetBrains Mono, monospace');
+          ot.setAttribute('font-size', String(11 / Math.sqrt(zoomFactor)));
+          ot.setAttribute('font-weight', '800');
+          ot.setAttribute('fill', 'var(--sea-stroke)');
+          ot.textContent = 'OCÉANO PACÍFICO';
+          bgGroup.appendChild(ot);
+
+          svg.appendChild(bgGroup);
+        }
+
+        // Paso actual de la simulación (si no está al final, superpone la exploración paso a paso)
+        const stepObj = state.steps[state.stepIdx] || null;
+        const isStepping = state.steps.length > 0 && state.stepIdx < state.steps.length - 1;
+
+        const bfsPathNodes = new Set(lastBfsRes && lastBfsRes.reachable ? lastBfsRes.path : []);
+        const dfsPathNodes = new Set(lastDfsRes ? lastDfsRes.dfsPath : []);
+
+        let selectedRingEdges = new Set();
+        let selectedRingNodes = new Set();
+        if (state.mode === 'dfs' && state.selectedRingIdx !== null && lastDfsRes && lastDfsRes.rings[state.selectedRingIdx]) {
+          const rg = lastDfsRes.rings[state.selectedRingIdx];
+          selectedRingNodes = new Set(rg.seq);
+          selectedRingEdges.add(rg.key);
+          for (let i = 0; i < rg.seq.length - 1; i++) {
+            selectedRingEdges.add(`${Math.min(rg.seq[i], rg.seq[i+1])}-${Math.max(rg.seq[i], rg.seq[i+1])}`);
+          }
+        }
+
+        // 1. Dibujar aristas
+        const edgeLayer = document.createElementNS(NS, 'g');
+        ACTIVE_GRAPH.edges.forEach((e) => {
+          const p1 = getPos(ACTIVE_GRAPH.byId[e.u]);
+          const p2 = getPos(ACTIVE_GRAPH.byId[e.v]);
+          const blocked = isEdgeBlocked(e.u, e.v);
+          const inBfs = !isStepping && (state.mode === 'bfs' || state.mode === 'cmp') && lastBfsRes && lastBfsRes.reachable && lastBfsRes.edgeKeys.has(e.key);
+          const inDfsPath = !isStepping && state.mode === 'cmp' && lastDfsRes && lastDfsRes.dfsEdgeKeys.has(e.key);
+          const isRingEdge = state.mode === 'dfs' && !isStepping && lastDfsRes && lastDfsRes.ringEdgeKeys.has(e.key);
+          const inSelectedRing = selectedRingEdges.has(e.key);
+
+          const isStepTree = isStepping && stepObj && (stepObj.parent[e.u] === e.v || stepObj.parent[e.v] === e.u);
+          const isStepActive = isStepping && stepObj && stepObj.activeEdge &&
+            ((stepObj.activeEdge[0] === e.u && stepObj.activeEdge[1] === e.v) || (stepObj.activeEdge[0] === e.v && stepObj.activeEdge[1] === e.u));
+
+          const ln = document.createElementNS(NS, 'line');
+          ln.setAttribute('x1', p1.x); ln.setAttribute('y1', p1.y);
+          ln.setAttribute('x2', p2.x); ln.setAttribute('y2', p2.y);
+          ln.setAttribute('stroke-linecap', 'round');
+
+          let stroke = e.type === 'transfer' ? '#94a3b8' : SYSTEMS[e.type].color;
+          let sw = e.type === 'transfer' ? 1.8 : 2.8;
+          let dash = e.type === 'transfer' ? '4,3' : '';
+          let opacity = '0.78';
+
+          if (blocked) {
+            stroke = '#94a3b8'; sw = 1.4; dash = '2,4'; opacity = '0.28';
+          } else if (isStepActive) {
+            stroke = '#f59e0b'; sw = 5; opacity = '1';
+          } else if (isStepTree) {
+            stroke = state.mode === 'dfs' ? '#7c3aed' : '#2563eb'; sw = 4; opacity = '0.95';
+          } else if (inSelectedRing) {
+            stroke = '#dc2626'; sw = 5.2; opacity = '1'; dash = '';
+          } else if (inBfs) {
+            stroke = '#10b981'; sw = 5.4; opacity = '1'; dash = '';
+          } else if (inDfsPath) {
+            stroke = '#dc2626'; sw = 3.8; opacity = '0.92'; dash = '7,4';
+          } else if (state.mode === 'dfs' && !isStepping && lastDfsRes) {
+            const isl = lastDfsRes.islandOf[e.u];
+            if (isRingEdge) {
+              stroke = '#dc2626'; sw = 3.2; dash = '5,4'; opacity = '0.9';
+            } else if (isl >= 0) {
+              if (state.selectedIslandIdx !== null && state.selectedIslandIdx !== isl) opacity = '0.16';
+              else { stroke = ISLAND_COLORS[isl % ISLAND_COLORS.length]; opacity = '0.82'; }
+            }
+          } else if (state.mode === 'bfs' && !isStepping && lastBfsRes && lastBfsRes.reachable) {
+            opacity = '0.34';
+          }
+
+          ln.setAttribute('stroke', stroke);
+          ln.setAttribute('stroke-width', String(sw / Math.sqrt(zoomFactor)));
+          ln.setAttribute('opacity', opacity);
+          if (dash) ln.setAttribute('stroke-dasharray', dash);
+
+          // Área invisible ancha para facilitar clic en corte de tramo
+          const hit = document.createElementNS(NS, 'line');
+          hit.setAttribute('x1', p1.x); hit.setAttribute('y1', p1.y);
+          hit.setAttribute('x2', p2.x); hit.setAttribute('y2', p2.y);
+          hit.setAttribute('stroke', 'transparent');
+          hit.setAttribute('stroke-width', String(11 / Math.sqrt(zoomFactor)));
+          hit.style.cursor = state.clickMode === 'edge' ? 'crosshair' : 'default';
+          hit.addEventListener('click', (ev) => {
+            if (state.clickMode !== 'edge') return;
+            ev.stopPropagation();
+            if (state.closedEdges.has(e.key)) state.closedEdges.delete(e.key);
+            else state.closedEdges.add(e.key);
+            recomputeAndRender();
+          });
+
+          edgeLayer.appendChild(ln);
+          edgeLayer.appendChild(hit);
+        });
+        svg.appendChild(edgeLayer);
+
+        // 2. Dibujar estaciones
+        const nodeLayer = document.createElementNS(NS, 'g');
+        const labelLayer = document.createElementNS(NS, 'g');
+
+        ACTIVE_GRAPH.stations.forEach((st) => {
+          const p = getPos(st);
+          const blocked = isStationBlocked(st.id);
+          const isOrigin = st.id === state.origin;
+          const isDest = st.id === state.dest;
+          const inBfs = !isStepping && (state.mode === 'bfs' || state.mode === 'cmp') && bfsPathNodes.has(st.id);
+          const inDfsPath = !isStepping && state.mode === 'cmp' && dfsPathNodes.has(st.id);
+          const isArtic = state.showArticulation && lastDfsRes && lastDfsRes.isArticulation[st.id];
+          const inSelRing = selectedRingNodes.has(st.id);
+
+          let fill = '#ffffff';
+          let stroke = SYSTEMS[st.sys].color;
+          let r = st.major ? 6.2 : 4.2;
+          let opacity = '1';
+
+          if (state.scope === 'expo') r = 13;
+
+          if (blocked) {
+            fill = '#fee2e2'; stroke = '#dc2626'; r = st.major ? 6.5 : 5;
+          } else if (isStepping && stepObj) {
+            if (stepObj.activeV === st.id) { fill = '#fef3c7'; stroke = '#d97706'; r += 2.6; }
+            else if (stepObj.proc[st.id]) { fill = '#ede9fe'; stroke = '#7c3aed'; r += 0.8; }
+            else if (stepObj.disc[st.id]) { fill = '#dbeafe'; stroke = '#2563eb'; r += 0.8; }
+          } else if (isOrigin) {
+            fill = '#059669'; stroke = '#064e3b'; r += 3;
+          } else if (isDest) {
+            fill = '#dc2626'; stroke = '#7f1d1d'; r += 3;
+          } else if (inSelRing) {
+            fill = '#fee2e2'; stroke = '#dc2626'; r += 1.8;
+          } else if (inBfs) {
+            fill = '#a7f3d0'; stroke = '#059669'; r += 1.5;
+          } else if (inDfsPath) {
+            fill = '#fecaca'; stroke = '#dc2626'; r += 1;
+          } else if (state.mode === 'dfs' && lastDfsRes) {
+            const isl = lastDfsRes.islandOf[st.id];
+            if (isl >= 0) {
+              stroke = ISLAND_COLORS[isl % ISLAND_COLORS.length];
+              fill = '#ffffff';
+              if (state.selectedIslandIdx !== null && state.selectedIslandIdx !== isl) opacity = '0.2';
+            }
+          }
+
+          const rScaled = r / Math.sqrt(zoomFactor);
+
+          if (isArtic && !blocked) {
+            const halo = document.createElementNS(NS, 'circle');
+            halo.setAttribute('cx', p.x); halo.setAttribute('cy', p.y);
+            halo.setAttribute('r', String(rScaled + 4 / Math.sqrt(zoomFactor)));
+            halo.setAttribute('fill', 'none');
+            halo.setAttribute('stroke', '#f59e0b');
+            halo.setAttribute('stroke-width', String(2.2 / Math.sqrt(zoomFactor)));
+            halo.setAttribute('stroke-dasharray', '3,2');
+            nodeLayer.appendChild(halo);
+          }
+
+          const c = document.createElementNS(NS, 'circle');
+          c.setAttribute('cx', p.x); c.setAttribute('cy', p.y);
+          c.setAttribute('r', String(rScaled));
+          c.setAttribute('fill', fill);
+          c.setAttribute('stroke', stroke);
+          c.setAttribute('stroke-width', String((isOrigin || isDest || blocked ? 2.6 : 1.9) / Math.sqrt(zoomFactor)));
+          c.setAttribute('opacity', opacity);
+          c.style.cursor = 'pointer';
+
+          c.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            handleStationClick(st.id);
+          });
+          c.addEventListener('mouseenter', (ev) => showTooltip(ev, st));
+          c.addEventListener('mousemove', (ev) => moveTooltip(ev));
+          c.addEventListener('mouseleave', hideTooltip);
+
+          nodeLayer.appendChild(c);
+
+          if (blocked) {
+            const cr = document.createElementNS(NS, 'text');
+            cr.setAttribute('x', p.x); cr.setAttribute('y', p.y + 3.2 / Math.sqrt(zoomFactor));
+            cr.setAttribute('text-anchor', 'middle');
+            cr.setAttribute('font-family', 'JetBrains Mono, monospace');
+            cr.setAttribute('font-size', String(8.5 / Math.sqrt(zoomFactor)));
+            cr.setAttribute('font-weight', '900');
+            cr.setAttribute('fill', '#dc2626');
+            cr.setAttribute('pointer-events', 'none');
+            cr.textContent = '✕';
+            nodeLayer.appendChild(cr);
+          } else if (state.scope === 'expo') {
+            const nt = document.createElementNS(NS, 'text');
+            nt.setAttribute('x', p.x); nt.setAttribute('y', p.y + 3.8);
+            nt.setAttribute('text-anchor', 'middle');
+            nt.setAttribute('font-family', 'JetBrains Mono, monospace');
+            nt.setAttribute('font-size', '10');
+            nt.setAttribute('font-weight', '800');
+            nt.setAttribute('fill', (isOrigin || isDest) ? '#ffffff' : '#0f172a');
+            nt.setAttribute('pointer-events', 'none');
+            nt.textContent = String(st.id);
+            nodeLayer.appendChild(nt);
+          }
+
+          // Etiquetas LOD inteligentes
+          const shouldLabel =
+            state.scope === 'expo' ||
+            state.showLabels === 'all' ||
+            isOrigin || isDest || blocked || inSelRing ||
+            (isStepping && stepObj && stepObj.activeV === st.id) ||
+            (zoomFactor > 2.0) ||
+            (st.major && (zoomFactor > 0.9 || inBfs));
+
+          if (shouldLabel) {
+            const lbl = document.createElementNS(NS, 'text');
+            const dy = (state.scope === 'expo' ? 23 : (rScaled + 8 / Math.sqrt(zoomFactor)));
+            lbl.setAttribute('x', p.x);
+            lbl.setAttribute('y', p.y + dy);
+            lbl.setAttribute('text-anchor', 'middle');
+            lbl.setAttribute('font-family', 'Inter, system-ui, sans-serif');
+            lbl.setAttribute('font-size', String((isOrigin || isDest ? 9.8 : 8.3) / Math.sqrt(zoomFactor)));
+            lbl.setAttribute('font-weight', (isOrigin || isDest || blocked) ? '800' : '700');
+            lbl.setAttribute('fill', blocked ? 'var(--crimson)' : 'var(--ink)');
+            lbl.setAttribute('opacity', opacity);
+            lbl.setAttribute('pointer-events', 'none');
+            lbl.setAttribute('style', 'paint-order:stroke;stroke:var(--bg-canvas);stroke-width:3px;stroke-linejoin:round;');
+            lbl.textContent = st.short;
+            labelLayer.appendChild(lbl);
+          }
+        });
+
+        svg.appendChild(nodeLayer);
+        svg.appendChild(labelLayer);
+      }
+
+      function renderLeafletMap() {
+        const div = document.getElementById('leafletMap');
+        const banner = document.getElementById('mapOfflineBanner');
+        if (typeof window.L === 'undefined') {
+          banner.style.display = 'block';
+          banner.textContent = 'Mapa callejero (Leaflet/OSM) sin conexión a internet. Mostrando mapa vectorial GPS offline.';
+          state.view = 'geo';
+          updateToolbarButtons();
+          document.getElementById('mapSvg').style.display = 'block';
+          div.style.display = 'none';
+          renderSvgMap();
+          return;
+        }
+
+        if (!leafletReady) {
+          leafletMap = L.map(div, { zoomControl: true }).setView([-12.0577, -77.0360], 12);
+          const tiles = L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; OpenStreetMap &copy; CARTO',
+            maxZoom: 19
+          });
+          tiles.on('tileerror', () => {
+            banner.style.display = 'block';
+            banner.textContent = 'Sin acceso a tiles de OpenStreetMap: puedes cambiar a "Geográfico GPS" offline en un clic.';
+          });
+          tiles.addTo(leafletMap);
+          leafletLayerGroup = L.layerGroup().addTo(leafletMap);
+          leafletReady = true;
+        }
+
+        leafletMap.invalidateSize();
+        leafletLayerGroup.clearLayers();
+
+        const bfsPathNodes = new Set(lastBfsRes && lastBfsRes.reachable ? lastBfsRes.path : []);
+
+        ACTIVE_GRAPH.edges.forEach((e) => {
+          const s1 = ACTIVE_GRAPH.byId[e.u], s2 = ACTIVE_GRAPH.byId[e.v];
+          const blocked = isEdgeBlocked(e.u, e.v);
+          const inBfs = (state.mode === 'bfs' || state.mode === 'cmp') && lastBfsRes && lastBfsRes.reachable && lastBfsRes.edgeKeys.has(e.key);
+          let color = e.type === 'transfer' ? '#64748b' : SYSTEMS[e.type].color;
+          let weight = e.type === 'transfer' ? 2 : 3.5;
+          let opacity = 0.75;
+          let dashArray = e.type === 'transfer' ? '5,5' : null;
+
+          if (blocked) { color = '#94a3b8'; opacity = 0.25; weight = 2; dashArray = '3,5'; }
+          else if (inBfs) { color = '#10b981'; weight = 6.5; opacity = 1; dashArray = null; }
+          else if (state.mode === 'dfs' && lastDfsRes) {
+            const isl = lastDfsRes.islandOf[e.u];
+            if (lastDfsRes.ringEdgeKeys.has(e.key)) { color = '#dc2626'; weight = 4; dashArray = '6,4'; }
+            else if (isl >= 0) color = ISLAND_COLORS[isl % ISLAND_COLORS.length];
+          }
+
+          const line = L.polyline([[s1.lat, s1.lng], [s2.lat, s2.lng]], { color, weight, opacity, dashArray });
+          line.on('click', () => {
+            if (state.clickMode !== 'edge') return;
+            if (state.closedEdges.has(e.key)) state.closedEdges.delete(e.key);
+            else state.closedEdges.add(e.key);
+            recomputeAndRender();
+          });
+          line.addTo(leafletLayerGroup);
+        });
+
+        ACTIVE_GRAPH.stations.forEach((st) => {
+          const blocked = isStationBlocked(st.id);
+          const isOrigin = st.id === state.origin;
+          const isDest = st.id === state.dest;
+          const inBfs = (state.mode === 'bfs' || state.mode === 'cmp') && bfsPathNodes.has(st.id);
+          let fillColor = '#ffffff';
+          let color = SYSTEMS[st.sys].color;
+          let radius = st.major ? 6.5 : 4.5;
+
+          if (blocked) { fillColor = '#fee2e2'; color = '#dc2626'; radius = 6; }
+          else if (isOrigin) { fillColor = '#059669'; color = '#064e3b'; radius = 8.5; }
+          else if (isDest) { fillColor = '#dc2626'; color = '#7f1d1d'; radius = 8.5; }
+          else if (inBfs) { fillColor = '#a7f3d0'; color = '#059669'; radius = 6.5; }
+
+          const m = L.circleMarker([st.lat, st.lng], {
+            radius, color, fillColor, fillOpacity: 1, weight: 2.2
+          });
+          m.bindTooltip(`${st.name} (${SYSTEMS[st.sys].short})`, { direction: 'top' });
+          m.on('click', () => handleStationClick(st.id));
+          m.addTo(leafletLayerGroup);
+        });
+      }
+
+      // =========================================================================
+      // 9. INTERACCIÓN DE ESTACIONES, TOOLTIP, PAN/ZOOM Y REPRODUCTOR
+      // =========================================================================
+      function handleStationClick(id) {
+        if (state.clickMode === 'origin') {
+          state.origin = id;
+          document.getElementById('originSel').value = String(id);
+        } else if (state.clickMode === 'dest') {
+          state.dest = id;
+          document.getElementById('destSel').value = String(id);
+        } else if (state.clickMode === 'toggle') {
+          if (state.closedStations.has(id)) state.closedStations.delete(id);
+          else state.closedStations.add(id);
+        }
+        recomputeAndRender();
+      }
+
+      const tooltipEl = document.getElementById('stationTooltip');
+      function showTooltip(ev, st) {
+        const blocked = isStationBlocked(st.id);
+        const sys = SYSTEMS[st.sys];
+        const deg = ACTIVE_GRAPH.adj[st.id].length;
+        const discVal = lastBfsRes ? lastBfsRes.disc[st.id] : false;
+        const lvlVal = lastBfsRes ? lastBfsRes.dist[st.id] : -1;
+        const islVal = lastDfsRes ? lastDfsRes.islandOf[st.id] : -1;
+        const fare = state.fare === 'univ' ? sys.fareUniv : sys.fareGen;
+
+        tooltipEl.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+            <strong style="font-size:0.8rem;color:var(--ink);">${st.name}</strong>
+            <span class="mono" style="font-size:0.64rem;padding:1px 5px;border-radius:3px;background:${sys.color};color:#fff;">#${st.id}</span>
+          </div>
+          <div style="font-size:0.7rem;color:${sys.color};font-weight:700;margin-bottom:3px;">${sys.name} · ${st.district}</div>
+          <div style="font-size:0.68rem;color:var(--ink-soft);margin-bottom:5px;">${st.ref}</div>
+          <div class="mono" style="font-size:0.65rem;color:var(--ink-muted);border-top:1px solid var(--border);padding-top:4px;display:grid;grid-template-columns:1fr 1fr;gap:2px 6px;">
+            <span>GPS: ${st.lat.toFixed(4)}, ${st.lng.toFixed(4)}</span>
+            <span>Tarifa: S/ ${fare.toFixed(2)}</span>
+            <span>Horario: ${sys.hours}</span>
+            <span>Grado: ${deg} enlaces</span>
+            <span>Estado: ${blocked ? 'CERRADA' : (discVal ? 'Descubierta' : 'Activa')}</span>
+            <span>Nivel BFS: ${lvlVal >= 0 ? lvlVal : '—'} | Isla: ${islVal >= 0 ? '#' + (islVal + 1) : '—'}</span>
+          </div>
+        `;
+        tooltipEl.style.display = 'block';
+        moveTooltip(ev);
+      }
+      function moveTooltip(ev) {
+        const x = Math.min(window.innerWidth - 275, ev.clientX + 14);
+        const y = Math.min(window.innerHeight - 165, ev.clientY + 14);
+        tooltipEl.style.left = `${x}px`;
+        tooltipEl.style.top = `${y}px`;
+      }
+      function hideTooltip() { tooltipEl.style.display = 'none'; }
+
+      // Pan & Zoom sobre SVG
+      const svgEl = document.getElementById('mapSvg');
+      let isPanning = false, panStart = { x: 0, y: 0 }, vbStart = null;
+
+      svgEl.addEventListener('mousedown', (ev) => {
+        if (ev.button !== 0) return;
+        isPanning = true;
+        panStart = { x: ev.clientX, y: ev.clientY };
+        vbStart = { ...state.vb };
+        svgEl.classList.add('panning');
+      });
+      window.addEventListener('mousemove', (ev) => {
+        if (isPanning && vbStart) {
+          const rect = svgEl.getBoundingClientRect();
+          const dx = ((ev.clientX - panStart.x) / rect.width) * vbStart.w;
+          const dy = ((ev.clientY - panStart.y) / rect.height) * vbStart.h;
+          state.vb.x = vbStart.x - dx;
+          state.vb.y = vbStart.y - dy;
+          renderSvgMap();
+        }
+      });
+      window.addEventListener('mouseup', () => {
+        if (isPanning) { isPanning = false; svgEl.classList.remove('panning'); }
+      });
+
+      svgEl.addEventListener('mousemove', (ev) => {
+        if (state.view !== 'geo' || state.scope === 'expo') return;
+        const rect = svgEl.getBoundingClientRect();
+        const sx = state.vb.x + ((ev.clientX - rect.left) / rect.width) * state.vb.w;
+        const sy = state.vb.y + ((ev.clientY - rect.top) / rect.height) * state.vb.h;
+        // Proyección inversa aproximada para lectura GPS en tiempo real
+        const padX = 58, padY = 38, W = 1200, H = 840;
+        const cosLat = Math.cos((-12.05 * Math.PI) / 180);
+        const spanX = (GEO_BOUNDS.maxLng - GEO_BOUNDS.minLng) * cosLat;
+        const spanY = (GEO_BOUNDS.maxLat - GEO_BOUNDS.minLat);
+        const scale = Math.min((W - padX * 2) / spanX, (H - padY * 2) / spanY);
+        const offX = (W - spanX * scale) / 2;
+        const offY = (H - spanY * scale) / 2;
+        const lat = GEO_BOUNDS.maxLat - (sy - offY) / scale;
+        const lng = GEO_BOUNDS.minLng + (sx - offX) / (cosLat * scale);
+        document.getElementById('gpsReadout').textContent = `Lima · ${lat.toFixed(4)}°, ${lng.toFixed(4)}°`;
+      });
+
+      svgEl.addEventListener('wheel', (ev) => {
+        ev.preventDefault();
+        const factor = ev.deltaY > 0 ? 1.15 : 0.87;
+        zoomAt(factor, ev);
+      }, { passive: false });
+
+      function zoomAt(factor, ev) {
+        const newW = Math.min(1800, Math.max(220, state.vb.w * factor));
+        const newH = newW * (840 / 1200);
+        let rx = 0.5, ry = 0.5;
+        if (ev) {
+          const rect = svgEl.getBoundingClientRect();
+          rx = (ev.clientX - rect.left) / rect.width;
+          ry = (ev.clientY - rect.top) / rect.height;
+        }
+        state.vb.x += (state.vb.w - newW) * rx;
+        state.vb.y += (state.vb.h - newH) * ry;
+        state.vb.w = newW;
+        state.vb.h = newH;
+        renderSvgMap();
+      }
+
+      function centerMap() {
+        state.vb = { x: 0, y: 0, w: 1200, h: 840 };
+        if (state.view === 'osm' && leafletReady) leafletMap.setView([-12.0577, -77.0360], 12);
+        else renderSvgMap();
+      }
+
+      function zoomToRoute() {
+        if (!lastBfsRes || !lastBfsRes.reachable || lastBfsRes.path.length === 0) {
+          centerMap();
+          return;
+        }
+        if (state.view === 'osm' && leafletReady) {
+          const pts = lastBfsRes.path.map((id) => [ACTIVE_GRAPH.byId[id].lat, ACTIVE_GRAPH.byId[id].lng]);
+          leafletMap.fitBounds(pts, { padding: [40, 40] });
+          return;
+        }
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        lastBfsRes.path.forEach((id) => {
+          const p = getPos(ACTIVE_GRAPH.byId[id]);
+          minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x);
+          minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y);
+        });
+        const pad = 90;
+        const w = Math.max(280, (maxX - minX) + pad * 2);
+        const h = w * (840 / 1200);
+        const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+        state.vb = { x: cx - w / 2, y: cy - h / 2, w, h };
+        renderSvgMap();
+      }
+
+      // =========================================================================
+      // 10. RENDERIZADO DE CONTROLES, PANEL DERECHO Y SIMULADOR
+      // =========================================================================
+      function populateStationSelects() {
+        const filterTxt = document.getElementById('stationFilter').value.trim().toLowerCase();
+        const oSel = document.getElementById('originSel');
+        const dSel = document.getElementById('destSel');
+
+        const matches = ACTIVE_GRAPH.stations.filter((st) => {
+          if (!filterTxt) return true;
+          return (
+            st.name.toLowerCase().includes(filterTxt) ||
+            st.district.toLowerCase().includes(filterTxt) ||
+            SYSTEMS[st.sys].name.toLowerCase().includes(filterTxt) ||
+            String(st.id) === filterTxt
+          );
+        });
+        const list = matches.length > 0 ? matches : ACTIVE_GRAPH.stations;
+
+        const fillSel = (sel, currentVal) => {
+          sel.innerHTML = '';
+          const grouped = {};
+          list.forEach((st) => {
+            if (!grouped[st.sys]) grouped[st.sys] = [];
+            grouped[st.sys].push(st);
+          });
+          Object.keys(grouped).forEach((sid) => {
+            const og = document.createElement('optgroup');
+            og.label = SYSTEMS[sid].name;
+            grouped[sid].forEach((st) => {
+              const opt = document.createElement('option');
+              opt.value = String(st.id);
+              opt.textContent = `${st.id}. ${st.name} (${st.district})`;
+              og.appendChild(opt);
+            });
+            sel.appendChild(og);
+          });
+          if (ACTIVE_GRAPH.byId[currentVal] && list.some((s) => s.id === currentVal)) {
+            sel.value = String(currentVal);
+          } else if (list.length > 0) {
+            sel.value = String(list[0].id);
+          }
+        };
+
+        fillSel(oSel, state.origin);
+        fillSel(dSel, state.dest);
+        state.origin = parseInt(oSel.value, 10);
+        state.dest = parseInt(dSel.value, 10);
+      }
+
+      function renderSystemChips() {
+        const container = document.getElementById('systemChips');
+        container.innerHTML = '';
+        const counts = {};
+        ACTIVE_GRAPH.stations.forEach((s) => { counts[s.sys] = (counts[s.sys] || 0) + 1; });
+
+        Object.keys(counts).forEach((sid) => {
+          const sys = SYSTEMS[sid];
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'sys-chip' + (state.disabledSystems.has(sid) ? ' off' : '');
+          btn.innerHTML = `
+            <span style="display:inline-flex;align-items:center;gap:5px;">
+              <span class="sys-dot" style="background:${sys.color};"></span>
+              <span>${sys.short}</span>
+            </span>
+            <span class="mono" style="font-size:0.64rem;color:var(--ink-muted);">${counts[sid]}</span>
+          `;
+          btn.addEventListener('click', () => {
+            if (state.disabledSystems.has(sid)) state.disabledSystems.delete(sid);
+            else state.disabledSystems.add(sid);
+            recomputeAndRender();
+          });
+          container.appendChild(btn);
+        });
+      }
+
+      function renderClosedList() {
+        const el = document.getElementById('closedList');
+        const total = state.closedStations.size + state.closedEdges.size + state.disabledSystems.size;
+        document.getElementById('closedCountLbl').textContent = String(total);
+
+        if (total === 0) {
+          el.innerHTML = '<span style="font-size:0.7rem;color:var(--ink-muted);">Sin cierres activos. Red al 100%.</span>';
+          return;
+        }
+        el.innerHTML = '';
+
+        state.disabledSystems.forEach((sid) => {
+          const tag = document.createElement('span');
+          tag.className = 'closed-tag';
+          tag.textContent = `Sistema: ${SYSTEMS[sid].short} ✕`;
+          tag.addEventListener('click', () => { state.disabledSystems.delete(sid); recomputeAndRender(); });
+          el.appendChild(tag);
+        });
+
+        state.closedStations.forEach((id) => {
+          const st = ACTIVE_GRAPH.byId[id];
+          if (!st) return;
+          const tag = document.createElement('span');
+          tag.className = 'closed-tag';
+          tag.textContent = `${st.short} ✕`;
+          tag.addEventListener('click', () => { state.closedStations.delete(id); recomputeAndRender(); });
+          el.appendChild(tag);
+        });
+
+        state.closedEdges.forEach((key) => {
+          const [a, b] = key.split('-').map((n) => parseInt(n, 10));
+          const sA = ACTIVE_GRAPH.byId[a], sB = ACTIVE_GRAPH.byId[b];
+          if (!sA || !sB) return;
+          const tag = document.createElement('span');
+          tag.className = 'closed-tag';
+          tag.textContent = `Tramo ${sA.short}—${sB.short} ✕`;
+          tag.addEventListener('click', () => { state.closedEdges.delete(key); recomputeAndRender(); });
+          el.appendChild(tag);
+        });
+      }
+
+      const SCENARIOS = [
+        {
+          id: 'normal', title: 'Operación Normal (UNI → La Cultura)', tag: 'Normal',
+          apply: () => {
+            if (state.scope === 'expo') { state.origin = 2; state.dest = 9; }
+            else { state.origin = 26; state.dest = 68; }
+          }
+        },
+        {
+          id: 'extreme', title: 'Extremo Norte–Sur (Chimpu Ocllo → V.E.S.)', tag: 'Largo',
+          apply: () => {
+            if (state.scope === 'expo') { state.origin = 1; state.dest = 10; }
+            else { state.origin = 1; state.dest = 56; }
+          }
+        },
+        {
+          id: 'central', title: 'Cierre Estación Central', tag: 'Corte 1',
+          apply: () => {
+            if (state.scope === 'expo') { state.origin = 2; state.dest = 9; state.closedStations.add(4); }
+            else { state.origin = 26; state.dest = 68; state.closedStations.add(36); }
+          }
+        },
+        {
+          id: 'protesta', title: 'Protesta Centro (Tacna + Jr. Unión + Abancay)', tag: 'Desvío',
+          apply: () => {
+            if (state.scope === 'expo') { state.origin = 2; state.dest = 9; state.closedStations.add(4); }
+            else {
+              state.origin = 26; state.dest = 68;
+              [30, 31, 89, 111].forEach((id) => state.closedStations.add(id));
+            }
+          }
+        },
+        {
+          id: 'critico', title: 'Corte Troncal (Est. Central + J. Prado + Grau)', tag: 'Islas',
+          apply: () => {
+            if (state.scope === 'expo') { state.origin = 2; state.dest = 9; state.closedStations.add(4); state.closedStations.add(5); }
+            else {
+              state.origin = 26; state.dest = 68;
+              [36, 40, 71].forEach((id) => state.closedStations.add(id));
+            }
+          }
+        },
+        {
+          id: 'l2impact', title: 'Impacto Línea 2 (UNMSM → Mdo. Sta. Anita)', tag: '+L2',
+          apply: () => {
+            if (state.scope === 'expo') state.scope = 'full';
+            buildActiveGraph();
+            state.origin = 105; // UNMSM
+            state.dest = 86;    // Mercado Santa Anita
+          }
+        }
+      ];
+
+      function renderScenarioButtons() {
+        const el = document.getElementById('scenarioList');
+        el.innerHTML = '';
+        SCENARIOS.forEach((sc) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'scen-btn';
+          btn.innerHTML = `<span>${sc.title}</span><span class="scen-tag">${sc.tag}</span>`;
+          btn.addEventListener('click', () => {
+            state.closedStations.clear();
+            state.closedEdges.clear();
+            state.disabledSystems.clear();
+            state.selectedIslandIdx = null;
+            state.selectedRingIdx = null;
+            sc.apply();
+            document.getElementById('scopeSelect').value = state.scope;
+            populateStationSelects();
+            document.getElementById('originSel').value = String(state.origin);
+            document.getElementById('destSel').value = String(state.dest);
+            recomputeAndRender();
+          });
+          el.appendChild(btn);
+        });
+      }
+
+      function renderRightPanel() {
+        const bfs = lastBfsRes;
+        const dfs = lastDfsRes;
+        const origSt = ACTIVE_GRAPH.byId[state.origin];
+        const destSt = ACTIVE_GRAPH.byId[state.dest];
+
+        // KPIs superiores
+        const kpi1Val = document.getElementById('kpiPrimaryVal');
+        const kpi1Lbl = document.getElementById('kpiPrimaryLbl');
+        const kpi2Val = document.getElementById('kpiTimeDistVal');
+        const kpi2Lbl = document.getElementById('kpiTimeDistLbl');
+
+        const itin = bfs.reachable ? analyzeItinerary(bfs.path) : null;
+
+        if (state.mode === 'dfs') {
+          kpi1Val.textContent = String(dfs.islands.length);
+          kpi1Lbl.textContent = 'Islas Conexas';
+          kpi2Val.textContent = String(dfs.rings.length);
+          kpi2Lbl.textContent = 'Anillos de Desvío';
+        } else {
+          kpi1Val.textContent = bfs.reachable ? String(bfs.hops) : '∞';
+          kpi1Lbl.textContent = 'Tramos Mínimos BFS';
+          kpi2Val.textContent = itin ? `${itin.totalMin}m · ${itin.totalKm.toFixed(1)}km` : 'Sin ruta';
+          kpi2Lbl.textContent = itin ? `Tarifa S/ ${itin.fare.toFixed(2)}` : 'Desconectado';
+        }
+
+        document.getElementById('kpiIslandsVal').textContent = String(dfs.islands.length);
+        document.getElementById('kpiRingsArticVal').textContent = `${dfs.rings.length} · ${dfs.articPoints.length}`;
+
+        const body = document.getElementById('rightPanelBody');
+        body.innerHTML = '';
+
+        // MODO BFS
+        if (state.mode === 'bfs') {
+          if (!bfs.reachable) {
+            body.innerHTML = `
+              <div class="sec-card" style="border-left:4px solid var(--crimson);background:var(--crimson-soft);">
+                <div class="sec-title" style="color:var(--crimson);">ALERTA BFS · RUTA INTERRUMPIDA (∞)</div>
+                <p style="font-size:0.75rem;color:var(--ink);">
+                  ${bfs.reason === 'closed_endpoint'
+                    ? `La estación de origen (<strong>${origSt.name}</strong>) o destino (<strong>${destSt.name}</strong>) está cerrada por contingencia (<code>valid_edge = false</code>).`
+                    : `No existe ruta activa entre <strong>${origSt.name}</strong> y <strong>${destSt.name}</strong>. Quedaron aislados en islas distintas.`}
+                </p>
+                <button class="btn btn-sm" id="btnJumpDfs" type="button">Auditar Islas en Modo DFS →</button>
+              </div>
+            `;
+            document.getElementById('btnJumpDfs').addEventListener('click', () => setMode('dfs'));
+            return;
+          }
+
+          // Resumen tarifario y de viaje
+          const altPath = findMinTransferPath(state.origin, state.dest);
+          let altHtml = '';
+          if (altPath && altPath.transfers < itin.transfers) {
+            const altItin = analyzeItinerary(altPath.path);
+            altHtml = `
+              <div style="margin-top:4px;padding:6px 8px;border-radius:5px;background:var(--amber-soft);border:1px solid var(--amber);font-size:0.7rem;">
+                <strong>Opción con menos transbordos:</strong> ${altPath.transfers} transbordo(s) en ${altPath.hops} tramos (~S/ ${altItin.fare.toFixed(2)}, ${altItin.totalMin} min).
+              </div>
+            `;
+          }
+
+          const summaryCard = document.createElement('div');
+          summaryCard.className = 'sec-card';
+          summaryCard.style.borderLeft = '4px solid var(--green)';
+          summaryCard.innerHTML = `
+            <div class="sec-title" style="color:var(--green);">ITINERARIO ÓPTIMO BFS (${bfs.hops} TRAMOS)</div>
+            <div style="font-size:0.78rem;font-weight:800;">${origSt.name} → ${destSt.name}</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:0.71rem;color:var(--ink-soft);">
+              <span><strong>${itin.transfers}</strong> transbordo(s)</span>·
+              <span><strong>${itin.totalMin} min</strong> aprox.</span>·
+              <span><strong>${itin.totalKm.toFixed(2)} km</strong></span>·
+              <span><strong>S/ ${itin.fare.toFixed(2)}</strong></span>
+            </div>
+            <div style="font-size:0.67rem;color:var(--ink-muted);">${itin.fareDetail || 'Mismo punto de origen y destino'}</div>
+            ${altHtml}
+          `;
+          body.appendChild(summaryCard);
+
+          // Tramos agrupados por línea
+          const legsWrap = document.createElement('div');
+          legsWrap.style.display = 'flex';
+          legsWrap.style.flexDirection = 'column';
+          legsWrap.style.gap = '6px';
+
+          itin.legs.forEach((leg) => {
+            const card = document.createElement('div');
+            card.className = 'itinerary-leg';
+            if (leg.type === 'transfer') {
+              card.style.borderLeftColor = '#64748b';
+              card.style.background = 'var(--bg-subtle)';
+              card.innerHTML = `
+                <div style="display:flex;justify-content:space-between;font-size:0.71rem;font-weight:700;">
+                  <span>🚶 Transbordo peatonal</span>
+                  <span class="mono" style="color:var(--ink-muted);">~4 min · ${(leg.km * 1000).toFixed(0)} m</span>
+                </div>
+                <div style="font-size:0.7rem;color:var(--ink-soft);">${leg.from.name} → ${leg.to.name}</div>
+              `;
+            } else {
+              card.style.borderLeftColor = leg.sys.color;
+              const startSt = ACTIVE_GRAPH.byId[leg.stops[0]];
+              const endSt = ACTIVE_GRAPH.byId[leg.stops[leg.stops.length - 1]];
+              const intermediate = leg.stops.slice(1, -1).map((id) => ACTIVE_GRAPH.byId[id].short);
+              card.innerHTML = `
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <strong style="color:${leg.sys.color};font-size:0.74rem;">${leg.sys.name}</strong>
+                  <span class="mono" style="font-size:0.66rem;color:var(--ink-muted);">${leg.stops.length - 1} parada(s) · ~${Math.round(leg.min)} min</span>
+                </div>
+                <div style="font-size:0.73rem;font-weight:700;">${startSt.name} → ${endSt.name}</div>
+                ${intermediate.length > 0
+                  ? `<details style="font-size:0.68rem;color:var(--ink-muted);cursor:pointer;">
+                       <summary>Ver ${intermediate.length} estación(es) intermedia(s)</summary>
+                       <div style="margin-top:3px;line-height:1.45;">${intermediate.join(' · ')}</div>
+                     </details>`
+                  : ''}
+              `;
+            }
+            legsWrap.appendChild(card);
+          });
+          body.appendChild(legsWrap);
+          return;
+        }
+
+        // MODO DFS
+        if (state.mode === 'dfs') {
+          const islCard = document.createElement('div');
+          islCard.className = 'sec-card';
+          islCard.innerHTML = `<div class="sec-title"><span>COMPONENTES CONEXAS / ISLAS (${dfs.islands.length})</span><span class="mono">connected_components()</span></div>`;
+          dfs.islands.forEach((arr, idx) => {
+            const col = ISLAND_COLORS[idx % ISLAND_COLORS.length];
+            const dists = Array.from(new Set(arr.map((id) => ACTIVE_GRAPH.byId[id].district))).slice(0, 4).join(', ');
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'list-item-btn' + (state.selectedIslandIdx === idx ? ' selected' : '');
+            b.style.borderLeft = `4px solid ${col}`;
+            b.innerHTML = `
+              <div style="display:flex;justify-content:space-between;font-weight:700;">
+                <span>Isla #${idx + 1} · ${arr.length} estación(es)</span>
+                <span class="mono" style="font-size:0.63rem;color:var(--ink-muted);">${state.selectedIslandIdx === idx ? 'Enfocada' : 'Clic p/ filtrar'}</span>
+              </div>
+              <div style="font-size:0.67rem;color:var(--ink-muted);">${dists}${arr.length > 4 ? '…' : ''}</div>
+            `;
+            b.addEventListener('click', () => {
+              state.selectedIslandIdx = state.selectedIslandIdx === idx ? null : idx;
+              renderMapOnly();
+              renderRightPanel();
+            });
+            islCard.appendChild(b);
+          });
+          body.appendChild(islCard);
+
+          // Puntos de articulación (cuellos de botella reales)
+          const artCard = document.createElement('div');
+          artCard.className = 'sec-card';
+          artCard.innerHTML = `<div class="sec-title"><span>ESTACIONES CRÍTICAS (${dfs.articPoints.length})</span><span class="mono">tin[]/low[]</span></div>`;
+          if (dfs.articPoints.length === 0) {
+            artCard.innerHTML += '<div style="font-size:0.7rem;color:var(--ink-muted);">Sin puntos de articulación únicos en los tramos activos.</div>';
+          } else {
+            dfs.articPoints.slice(0, 8).forEach((ap) => {
+              const row = document.createElement('div');
+              row.className = 'list-item-btn';
+              row.style.cursor = 'default';
+              row.innerHTML = `
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                  <strong>${ap.station.short}</strong>
+                  <button class="btn btn-xs" type="button">Simular Cierre</button>
+                </div>
+                <div style="font-size:0.67rem;color:var(--crimson);">Su cierre parte la isla en ${ap.parts} piezas y aísla ${ap.isolatedCount} estación(es).</div>
+              `;
+              row.querySelector('button').addEventListener('click', () => {
+                state.closedStations.add(ap.id);
+                recomputeAndRender();
+              });
+              artCard.appendChild(row);
+            });
+          }
+          body.appendChild(artCard);
+
+          // Anillos / Ciclos fundamentales
+          const ringCard = document.createElement('div');
+          ringCard.className = 'sec-card';
+          ringCard.innerHTML = `<div class="sec-title"><span>ANILLOS DE REDUNDANCIA (${dfs.rings.length})</span><span class="mono">Back Edges</span></div>`;
+          if (dfs.rings.length === 0) {
+            ringCard.innerHTML += '<div style="font-size:0.7rem;color:var(--ink-muted);">0 ciclos activos (estructura en árbol sin rutas alternas).</div>';
+          } else {
+            dfs.rings.slice(0, 12).forEach((rg, idx) => {
+              const b = document.createElement('button');
+              b.type = 'button';
+              b.className = 'list-item-btn' + (state.selectedRingIdx === idx ? ' selected' : '');
+              const labels = rg.seq.map((id) => ACTIVE_GRAPH.byId[id].short);
+              const preview = labels.length > 5
+                ? `${labels[0]} → ${labels[1]} → … (${labels.length} est.) → ${ACTIVE_GRAPH.byId[rg.v].short}`
+                : `${labels.join(' → ')} → ${ACTIVE_GRAPH.byId[rg.v].short}`;
+              b.innerHTML = `
+                <div style="display:flex;justify-content:space-between;font-weight:700;color:var(--crimson);">
+                  <span>Anillo #${idx + 1} (${rg.seq.length} estaciones)</span>
+                  <span class="mono" style="font-size:0.62rem;">(${rg.u}, ${rg.v})</span>
+                </div>
+                <div style="font-size:0.67rem;color:var(--ink-soft);">${preview}</div>
+              `;
+              b.addEventListener('click', () => {
+                state.selectedRingIdx = state.selectedRingIdx === idx ? null : idx;
+                renderMapOnly();
+                renderRightPanel();
+              });
+              ringCard.appendChild(b);
+            });
+          }
+          body.appendChild(ringCard);
+          return;
+        }
+
+        // MODO COMPARAR BFS VS DFS
+        const dfsPathLen = dfs.dfsPath.length > 0 ? dfs.dfsPath.length - 1 : Infinity;
+        const cmpCard = document.createElement('div');
+        cmpCard.className = 'sec-card';
+        cmpCard.innerHTML = `
+          <div class="sec-title"><span>CONTRASTE EN VIVO: BFS VS. DFS</span><span class="mono">O(V + E)</span></div>
+          <p style="font-size:0.71rem;color:var(--ink-soft);">
+            En el mapa: <strong style="color:var(--green);">verde continuo</strong> = ruta mínima BFS; <strong style="color:var(--crimson);">rojo punteado</strong> = camino hallado en el árbol DFS.
+          </p>
+          <table class="cmp-table">
+            <thead><tr><th>Métrica</th><th>BFS (Cola FIFO)</th><th>DFS (Pila LIFO)</th></tr></thead>
+            <tbody>
+              <tr><td>Tramos ${origSt.short} → ${destSt.short}</td><td><strong>${bfs.reachable ? bfs.hops : '∞'}</strong></td><td><strong>${Number.isFinite(dfsPathLen) ? dfsPathLen : '∞'}</strong></td></tr>
+              <tr><td>Garantiza ruta mínima</td><td>Sí (por niveles)</td><td>No (profundiza)</td></tr>
+              <tr><td>Vértices descubiertos</td><td>${bfs.disc.filter(Boolean).length}</td><td>${dfs.disc.filter(Boolean).length}</td></tr>
+              <tr><td>Arcos inspeccionados</td><td>${bfs.inspectedEdges}</td><td>${dfs.inspectedEdges}</td></tr>
+              <tr><td>Pico Cola / Pila</td><td>${bfs.maxQueue} nodos</td><td>${dfs.maxStack} marcos</td></tr>
+              <tr><td>Tiempo JS medido</td><td>${bfs.timeUs} µs</td><td>${dfs.timeUs} µs</td></tr>
+              <tr><td>Superpoder en Lima</td><td>Menos paradas/tiempo</td><td>Islas, anillos y críticas</td></tr>
+            </tbody>
+          </table>
+        `;
+        body.appendChild(cmpCard);
+      }
+
+      // Reproductor paso a paso
+      function stopSimTimer() {
+        if (state.timer !== null) {
+          clearInterval(state.timer);
+          state.timer = null;
+          document.getElementById('simAuto').textContent = 'Auto ▶▶';
+        }
+      }
+
+      function renderSimBar() {
+        const tot = state.steps.length;
+        const slider = document.getElementById('simSlider');
+        slider.max = String(Math.max(0, tot - 1));
+        slider.value = String(state.stepIdx);
+        document.getElementById('simCounter').textContent = tot > 0 ? `${state.stepIdx + 1} / ${tot}` : '0 / 0';
+
+        const step = state.steps[state.stepIdx];
+        const dsBox = document.getElementById('simStructureBox');
+        const narr = document.getElementById('simNarrative');
+
+        if (!step) {
+          dsBox.innerHTML = '<span class="mono" style="font-size:0.64rem;color:var(--ink-muted);">[ Sin pasos ]</span>';
+          narr.textContent = 'Sin datos de recorrido.';
+          return;
+        }
+
+        const isDfs = step.kind === 'dfs';
+        const items = isDfs ? (step.stack || []) : (step.queue || []);
+        dsBox.innerHTML = `<span class="mono" style="font-size:0.64rem;font-weight:800;color:var(--ink-muted);">${isDfs ? 'PILA LIFO:' : 'COLA FIFO:'}</span>`;
+        if (items.length === 0) {
+          dsBox.innerHTML += '<span class="mono" style="font-size:0.66rem;color:var(--ink-muted);">[ vacía ]</span>';
+        } else {
+          items.slice(0, 12).forEach((id, idx) => {
+            const p = document.createElement('span');
+            const isActive = isDfs ? (idx === items.length - 1) : (idx === 0);
+            p.className = 'ds-pill' + (isActive ? ' head' : '');
+            p.textContent = ACTIVE_GRAPH.byId[id] ? ACTIVE_GRAPH.byId[id].short : String(id);
+            dsBox.appendChild(p);
+          });
+          if (items.length > 12) {
+            dsBox.innerHTML += `<span class="mono" style="font-size:0.64rem;color:var(--ink-muted);">+${items.length - 12} más</span>`;
+          }
+        }
+        narr.textContent = step.msg;
+      }
+
+      // =========================================================================
+      // 11. INSPECTOR TÉCNICO (ARREGLOS 1..V Y GENERADOR C++ DINÁMICO)
+      // =========================================================================
+      let currentModalTab = 'mem';
+
+      function generateDynamicCpp() {
+        const g = ACTIVE_GRAPH;
+        const lines = [];
+        lines.push('#include <iostream>');
+        lines.push('#include <queue>');
+        lines.push('#include <string>');
+        lines.push('using namespace std;\n');
+        lines.push(`const int MAXV = ${Math.max(200, g.maxId + 10)};`);
+        lines.push('const int MAXDEGREE = 20;\n');
+        lines.push('struct Graph {');
+        lines.push('    int edges[MAXV + 1][MAXDEGREE];');
+        lines.push('    int degree[MAXV + 1];');
+        lines.push('    int nvertices;');
+        lines.push('    int nedges;');
+        lines.push('};\n');
+        lines.push('bool discovered[MAXV + 1], processed[MAXV + 1], bloqueado[MAXV + 1];');
+        lines.push('int parent[MAXV + 1], dist_nivel[MAXV + 1];');
+        lines.push('string nombre[MAXV + 1];');
+        lines.push('int anillos = 0;\n');
+        lines.push('bool valid_edge(int y) { return !bloqueado[y]; } // Hook de Skiena Cap. 9\n');
+        lines.push('void initialize_graph(Graph* g, int n) {');
+        lines.push('    g->nvertices = n; g->nedges = 0;');
+        lines.push('    for (int i = 1; i <= n; i++) { g->degree[i] = 0; bloqueado[i] = false; }');
+        lines.push('}');
+        lines.push('void insert_edge(Graph* g, int x, int y, bool directed = false) {');
+        lines.push('    g->edges[x][g->degree[x]++] = y;');
+        lines.push('    if (!directed) insert_edge(g, y, x, true); else g->nedges++;');
+        lines.push('}');
+        lines.push('void initialize_search(Graph* g) {');
+        lines.push('    for (int i = 1; i <= g->nvertices; i++) {');
+        lines.push('        discovered[i] = processed[i] = false; parent[i] = -1; dist_nivel[i] = -1;');
+        lines.push('    }');
+        lines.push('}');
+        lines.push('void find_path(int start, int end) {');
+        lines.push('    if (start == end || end == -1) cout << nombre[start];');
+        lines.push('    else { find_path(start, parent[end]); cout << " -> " << nombre[end]; }');
+        lines.push('}');
+        lines.push('void bfs(Graph* g, int start) {');
+        lines.push('    if (bloqueado[start]) return;');
+        lines.push('    queue<int> q; q.push(start); discovered[start] = true; dist_nivel[start] = 0;');
+        lines.push('    while (!q.empty()) {');
+        lines.push('        int v = q.front(); q.pop(); processed[v] = true;');
+        lines.push('        for (int i = 0; i < g->degree[v]; i++) {');
+        lines.push('            int y = g->edges[v][i];');
+        lines.push('            if (valid_edge(y) && !discovered[y]) {');
+        lines.push('                q.push(y); discovered[y] = true; parent[y] = v; dist_nivel[y] = dist_nivel[v] + 1;');
+        lines.push('            }');
+        lines.push('        }');
+        lines.push('    }');
+        lines.push('}');
+        lines.push('void dfs(Graph* g, int v) {');
+        lines.push('    discovered[v] = true;');
+        lines.push('    for (int i = 0; i < g->degree[v]; i++) {');
+        lines.push('        int y = g->edges[v][i];');
+        lines.push('        if (!valid_edge(y)) continue;');
+        lines.push('        if (!discovered[y]) { parent[y] = v; dfs(g, y); }');
+        lines.push('        else if (!processed[y] && parent[v] != y) anillos++;');
+        lines.push('    }');
+        lines.push('    processed[v] = true;');
+        lines.push('}');
+        lines.push('int connected_components(Graph* g) {');
+        lines.push('    initialize_search(g); int islas = 0; anillos = 0;');
+        lines.push('    for (int i = 1; i <= g->nvertices; i++)');
+        lines.push('        if (!bloqueado[i] && !discovered[i]) { islas++; dfs(g, i); }');
+        lines.push('    return islas;');
+        lines.push('}\n');
+        lines.push('int main() {');
+        lines.push(`    Graph red; initialize_graph(&red, ${g.maxId});`);
+        g.stations.forEach((s) => {
+          lines.push(`    nombre[${s.id}] = "${s.name.replace(/"/g, '\\"')}";`);
+        });
+        g.edges.forEach((e) => {
+          if (!state.closedEdges.has(e.key)) {
+            lines.push(`    insert_edge(&red, ${e.u}, ${e.v});`);
+          }
+        });
+        g.stations.forEach((s) => {
+          if (isStationBlocked(s.id)) {
+            lines.push(`    bloqueado[${s.id}] = true; // ${s.name}`);
+          }
+        });
+        lines.push(`    int origen = ${state.origin}, destino = ${state.dest};`);
+        lines.push('    initialize_search(&red); bfs(&red, origen);');
+        lines.push('    if (discovered[destino]) {');
+        lines.push('        cout << "Ruta BFS (" << dist_nivel[destino] << " tramos): ";');
+        lines.push('        find_path(origen, destino); cout << "\\n";');
+        lines.push('    } else cout << "Sin ruta activa (origen y destino desconectados).\\n";');
+        lines.push('    int islas = connected_components(&red);');
+        lines.push('    cout << "Auditoria DFS -> Islas: " << islas << ", Anillos: " << anillos << "\\n";');
+        lines.push('    return 0;\n}');
+        return lines.join('\n');
+      }
+
+      function renderModalContent() {
+        const body = document.getElementById('modalBody');
+        const btnCopy = document.getElementById('btnCopyCpp');
+        const btnDl = document.getElementById('btnDownloadCpp');
+
+        if (currentModalTab === 'mem') {
+          btnCopy.style.display = 'none';
+          btnDl.style.display = 'none';
+          const res = state.mode === 'dfs' ? lastDfsRes : lastBfsRes;
+          let html = `
+            <div style="margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span style="font-size:0.75rem;color:var(--ink-soft);">Estado final en memoria de los arreglos globales <code>1..${ACTIVE_GRAPH.maxId}</code> (${state.mode === 'dfs' ? 'Auditoría DFS' : 'Recorrido BFS'}):</span>
+              <input class="input" id="memSearch" type="text" placeholder="Filtrar estación..." style="width:220px;" />
+            </div>
+            <table class="mem-table">
+              <thead><tr><th>v</th><th>Estación</th><th>Sistema</th><th>bloqueado[v]</th><th>disc[v]</th><th>proc[v]</th><th>parent[v]</th><th>nivel[v]</th><th>Isla</th></tr></thead>
+              <tbody id="memTbody">
+          `;
+          ACTIVE_GRAPH.stations.forEach((s) => {
+            const blk = isStationBlocked(s.id);
+            const disc = res ? res.disc[s.id] : false;
+            const proc = res ? res.proc[s.id] : false;
+            const par = res ? res.parent[s.id] : -1;
+            const lvl = (lastBfsRes && lastBfsRes.dist[s.id] >= 0) ? lastBfsRes.dist[s.id] : '—';
+            const isl = (lastDfsRes && lastDfsRes.islandOf[s.id] >= 0) ? `#${lastDfsRes.islandOf[s.id] + 1}` : '—';
+            html += `
+              <tr data-name="${s.name.toLowerCase()} ${SYSTEMS[s.sys].name.toLowerCase()}">
+                <td>${s.id}</td>
+                <td>${s.name}</td>
+                <td style="color:${SYSTEMS[s.sys].color};font-weight:700;">${SYSTEMS[s.sys].short}</td>
+                <td style="color:${blk ? 'var(--crimson)' : 'var(--ink-muted)'};font-weight:700;">${blk ? 'TRUE' : 'false'}</td>
+                <td>${disc ? 'T' : 'F'}</td>
+                <td>${proc ? 'T' : 'F'}</td>
+                <td>${par}</td>
+                <td>${lvl}</td>
+                <td>${isl}</td>
+              </tr>
+            `;
+          });
+          html += '</tbody></table>';
+          body.innerHTML = html;
+          document.getElementById('memSearch').addEventListener('input', (ev) => {
+            const q = ev.target.value.trim().toLowerCase();
+            body.querySelectorAll('#memTbody tr').forEach((tr) => {
+              tr.style.display = !q || tr.dataset.name.includes(q) ? '' : 'none';
+            });
+          });
+        } else {
+          btnCopy.style.display = 'inline-flex';
+          btnDl.style.display = 'inline-flex';
+          const code = generateDynamicCpp();
+          body.innerHTML = `<pre class="cpp-pre" id="cppPreCode"></pre>`;
+          document.getElementById('cppPreCode').textContent = code;
+        }
+      }
+
+      // =========================================================================
+      // 12. ORQUESTADOR PRINCIPAL Y EVENTOS
+      // =========================================================================
+      function updateToolbarButtons() {
+        document.getElementById('modeBtnBfs').className = 'seg-btn' + (state.mode === 'bfs' ? ' active-bfs' : '');
+        document.getElementById('modeBtnDfs').className = 'seg-btn' + (state.mode === 'dfs' ? ' active-dfs' : '');
+        document.getElementById('modeBtnCmp').className = 'seg-btn' + (state.mode === 'cmp' ? ' active-cmp' : '');
+
+        document.getElementById('viewBtnGeo').className = 'seg-btn' + (state.view === 'geo' ? ' active' : '');
+        document.getElementById('viewBtnSch').className = 'seg-btn' + (state.view === 'sch' ? ' active' : '');
+        document.getElementById('viewBtnOsm').className = 'seg-btn' + (state.view === 'osm' ? ' active' : '');
+
+        document.getElementById('fareBtnGen').className = 'seg-btn' + (state.fare === 'gen' ? ' active' : '');
+        document.getElementById('fareBtnUniv').className = 'seg-btn' + (state.fare === 'univ' ? ' active' : '');
+
+        document.getElementById('clickModeToggle').className = 'mode-pill' + (state.clickMode === 'toggle' ? ' active' : '');
+        document.getElementById('clickModeEdge').className = 'mode-pill' + (state.clickMode === 'edge' ? ' active' : '');
+        document.getElementById('clickModeOrigin').className = 'mode-pill' + (state.clickMode === 'origin' ? ' active' : '');
+        document.getElementById('clickModeDest').className = 'mode-pill' + (state.clickMode === 'dest' ? ' active' : '');
+        document.getElementById('edgeCutHint').style.display = state.clickMode === 'edge' ? 'block' : 'none';
+
+        document.getElementById('btnToggleLabels').textContent = `Etiquetas: ${state.showLabels === 'all' ? 'Todas' : 'Auto'}`;
+        document.getElementById('btnToggleArtic').textContent = `Estaciones Críticas: ${state.showArticulation ? 'ON' : 'OFF'}`;
+      }
+
+      function renderMapOnly() {
+        const svg = document.getElementById('mapSvg');
+        const lf = document.getElementById('leafletMap');
+        const zoomCol = document.getElementById('zoomBtnCol');
+        const banner = document.getElementById('mapOfflineBanner');
+
+        if (state.view === 'osm') {
+          svg.style.display = 'none';
+          lf.style.display = 'block';
+          zoomCol.style.display = 'none';
+          renderLeafletMap();
+        } else {
+          lf.style.display = 'none';
+          svg.style.display = 'block';
+          zoomCol.style.display = 'flex';
+          banner.style.display = 'none';
+          renderSvgMap();
+        }
+      }
+
+      function recomputeAndRender() {
+        stopSimTimer();
+        lastBfsRes = runBfsFull(state.origin, state.dest);
+        lastDfsRes = runDfsAudit(state.origin, state.dest);
+
+        state.steps = (state.mode === 'dfs') ? lastDfsRes.steps : lastBfsRes.steps;
+        state.stepIdx = Math.max(0, state.steps.length - 1);
+
+        document.getElementById('topStatsLabel').textContent =
+          `${state.scope === 'expo' ? 'Subgrafo Expo' : (state.scope === 'full' ? 'Proyección ATU + Línea 2' : 'Red Operativa 2026')} · ${ACTIVE_GRAPH.n} estaciones · ${ACTIVE_GRAPH.edges.length} enlaces bidireccionales`;
+
+        updateToolbarButtons();
+        renderSystemChips();
+        renderClosedList();
+        renderRightPanel();
+        renderSimBar();
+        renderMapOnly();
+      }
+
+      function setMode(m) {
+        state.mode = m;
+        state.selectedIslandIdx = null;
+        state.selectedRingIdx = null;
+        recomputeAndRender();
+      }
+
+      // Listeners de barra superior
+      document.getElementById('scopeSelect').addEventListener('change', (ev) => {
+        state.scope = ev.target.value;
+        state.closedStations.clear();
+        state.closedEdges.clear();
+        state.disabledSystems.clear();
+        state.selectedIslandIdx = null;
+        state.selectedRingIdx = null;
+        buildActiveGraph();
+        if (state.scope === 'expo') { state.origin = 2; state.dest = 9; }
+        else { state.origin = 26; state.dest = 68; }
+        populateStationSelects();
+        centerMap();
+        recomputeAndRender();
+      });
+
+      document.getElementById('modeBtnBfs').addEventListener('click', () => setMode('bfs'));
+      document.getElementById('modeBtnDfs').addEventListener('click', () => setMode('dfs'));
+      document.getElementById('modeBtnCmp').addEventListener('click', () => setMode('cmp'));
+
+      document.getElementById('viewBtnGeo').addEventListener('click', () => { state.view = 'geo'; updateToolbarButtons(); centerMap(); renderMapOnly(); });
+      document.getElementById('viewBtnSch').addEventListener('click', () => { state.view = 'sch'; updateToolbarButtons(); centerMap(); renderMapOnly(); });
+      document.getElementById('viewBtnOsm').addEventListener('click', () => { state.view = 'osm'; updateToolbarButtons(); renderMapOnly(); });
+
+      document.getElementById('btnTheme').addEventListener('click', (ev) => {
+        state.dark = !state.dark;
+        document.body.classList.toggle('theme-dark', state.dark);
+        ev.target.textContent = state.dark ? 'Tema Claro' : 'Tema Oscuro';
+      });
+
+      // Listeners panel izquierdo
+      document.getElementById('stationFilter').addEventListener('input', () => {
+        populateStationSelects();
+        recomputeAndRender();
+      });
+      document.getElementById('originSel').addEventListener('change', (ev) => {
+        state.origin = parseInt(ev.target.value, 10);
+        recomputeAndRender();
+      });
+      document.getElementById('destSel').addEventListener('change', (ev) => {
+        state.dest = parseInt(ev.target.value, 10);
+        recomputeAndRender();
+      });
+      document.getElementById('btnSwap').addEventListener('click', () => {
+        const tmp = state.origin;
+        state.origin = state.dest;
+        state.dest = tmp;
+        document.getElementById('originSel').value = String(state.origin);
+        document.getElementById('destSel').value = String(state.dest);
+        recomputeAndRender();
+      });
+      document.getElementById('fareBtnGen').addEventListener('click', () => { state.fare = 'gen'; updateToolbarButtons(); renderRightPanel(); });
+      document.getElementById('fareBtnUniv').addEventListener('click', () => { state.fare = 'univ'; updateToolbarButtons(); renderRightPanel(); });
+
+      document.getElementById('clickModeToggle').addEventListener('click', () => { state.clickMode = 'toggle'; updateToolbarButtons(); renderMapOnly(); });
+      document.getElementById('clickModeEdge').addEventListener('click', () => { state.clickMode = 'edge'; updateToolbarButtons(); renderMapOnly(); });
+      document.getElementById('clickModeOrigin').addEventListener('click', () => { state.clickMode = 'origin'; updateToolbarButtons(); renderMapOnly(); });
+      document.getElementById('clickModeDest').addEventListener('click', () => { state.clickMode = 'dest'; updateToolbarButtons(); renderMapOnly(); });
+
+      document.getElementById('btnRestoreAll').addEventListener('click', () => {
+        state.closedStations.clear();
+        state.closedEdges.clear();
+        state.disabledSystems.clear();
+        state.selectedIslandIdx = null;
+        state.selectedRingIdx = null;
+        recomputeAndRender();
+      });
+
+      // Controles del mapa
+      document.getElementById('btnZoomIn').addEventListener('click', () => zoomAt(0.78));
+      document.getElementById('btnZoomOut').addEventListener('click', () => zoomAt(1.28));
+      document.getElementById('btnCenterMap').addEventListener('click', centerMap);
+      document.getElementById('btnZoomRoute').addEventListener('click', zoomToRoute);
+      document.getElementById('btnToggleLabels').addEventListener('click', () => {
+        state.showLabels = state.showLabels === 'auto' ? 'all' : 'auto';
+        updateToolbarButtons();
+        renderMapOnly();
+      });
+      document.getElementById('btnToggleArtic').addEventListener('click', () => {
+        state.showArticulation = !state.showArticulation;
+        updateToolbarButtons();
+        renderMapOnly();
+      });
+
+      // Reproductor paso a paso
+      document.getElementById('simFirst').addEventListener('click', () => { stopSimTimer(); state.stepIdx = 0; renderSimBar(); renderMapOnly(); });
+      document.getElementById('simEnd').addEventListener('click', () => { stopSimTimer(); state.stepIdx = Math.max(0, state.steps.length - 1); renderSimBar(); renderMapOnly(); });
+      document.getElementById('simPrev').addEventListener('click', () => {
+        stopSimTimer();
+        if (state.stepIdx > 0) { state.stepIdx--; renderSimBar(); renderMapOnly(); }
+      });
+      document.getElementById('simNext').addEventListener('click', () => {
+        stopSimTimer();
+        if (state.stepIdx < state.steps.length - 1) { state.stepIdx++; renderSimBar(); renderMapOnly(); }
+      });
+      document.getElementById('simSlider').addEventListener('input', (ev) => {
+        stopSimTimer();
+        state.stepIdx = parseInt(ev.target.value, 10);
+        renderSimBar();
+        renderMapOnly();
+      });
+      document.getElementById('simAuto').addEventListener('click', () => {
+        if (state.timer !== null) { stopSimTimer(); return; }
+        if (state.stepIdx >= state.steps.length - 1) state.stepIdx = 0;
+        document.getElementById('simAuto').textContent = 'Pausar ❚❚';
+        const ms = parseInt(document.getElementById('simSpeed').value, 10);
+        state.timer = setInterval(() => {
+          if (state.stepIdx < state.steps.length - 1) {
+            state.stepIdx++;
+            renderSimBar();
+            renderMapOnly();
+          } else {
+            stopSimTimer();
+          }
+        }, ms);
+      });
+
+      // Modal Técnico
+      const modal = document.getElementById('techModal');
+      document.getElementById('btnInspector').addEventListener('click', () => {
+        modal.classList.add('open');
+        renderModalContent();
+      });
+      document.getElementById('btnCloseModal').addEventListener('click', () => modal.classList.remove('open'));
+      modal.addEventListener('click', (ev) => { if (ev.target === modal) modal.classList.remove('open'); });
+      document.getElementById('tabBtnMem').addEventListener('click', () => {
+        currentModalTab = 'mem';
+        document.getElementById('tabBtnMem').classList.add('active');
+        document.getElementById('tabBtnCpp').classList.remove('active');
+        renderModalContent();
+      });
+      document.getElementById('tabBtnCpp').addEventListener('click', () => {
+        currentModalTab = 'cpp';
+        document.getElementById('tabBtnCpp').classList.add('active');
+        document.getElementById('tabBtnMem').classList.remove('active');
+        renderModalContent();
+      });
+      document.getElementById('btnCopyCpp').addEventListener('click', () => {
+        const pre = document.getElementById('cppPreCode');
+        if (!pre) return;
+        const ta = document.createElement('textarea');
+        ta.value = pre.textContent;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        const btn = document.getElementById('btnCopyCpp');
+        btn.textContent = '✓ ¡Copiado!';
+        setTimeout(() => { btn.textContent = 'Copiar C++'; }, 1400);
+      });
+      document.getElementById('btnDownloadCpp').addEventListener('click', () => {
+        const code = generateDynamicCpp();
+        const blob = new Blob([code], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'transporte_lima_atu.cpp';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      });
+
+      // Inicialización
+      buildActiveGraph();
+      populateStationSelects();
+      renderScenarioButtons();
+      recomputeAndRender();
+    })();
+  </script>
+</body>
+</html>
